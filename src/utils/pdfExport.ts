@@ -13,11 +13,11 @@ import type { ExportDocument } from './exportDocuments';
  * are written with Indian digit grouping and the label "Rs." (1,25,000.00).
  */
 
-const INK: [number, number, number] = [32, 35, 32];
-const MUTED: [number, number, number] = [110, 116, 111];
-const ACCENT: [number, number, number] = [53, 78, 67];
-const RULE: [number, number, number] = [214, 218, 212];
-const TINT: [number, number, number] = [243, 245, 241];
+const INK: [number, number, number] = [23, 20, 15];
+const MUTED: [number, number, number] = [107, 99, 87];
+const ACCENT: [number, number, number] = [179, 78, 0];
+const RULE: [number, number, number] = [214, 200, 174];
+const TINT: [number, number, number] = [248, 241, 228];
 const MARGIN = 14;
 
 export type LetterheadCompany = Pick<
@@ -210,9 +210,9 @@ export function renderPdf(document: ExportDocument, company: LetterheadCompany, 
     rowPageBreak: 'avoid', // never split one record across two pages
     theme: 'plain',
     styles: { font: 'helvetica', fontSize: 8.8, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 }, textColor: INK, lineColor: RULE, lineWidth: { bottom: 0.15 }, overflow: 'linebreak' },
-    headStyles: { fillColor: ACCENT, textColor: [255, 255, 255], fontStyle: 'bold', lineWidth: 0 },
+    headStyles: { fillColor: INK, textColor: [255, 255, 255], fontStyle: 'bold', lineWidth: 0 },
     footStyles: { fillColor: TINT, textColor: INK, fontStyle: 'bold', lineWidth: { top: 0.4 }, lineColor: ACCENT },
-    alternateRowStyles: { fillColor: [250, 251, 249] },
+    alternateRowStyles: { fillColor: [253, 250, 244] },
     columnStyles: Object.fromEntries(
       document.columns.map((c, index) => [index, { halign: c.align ?? 'left', cellWidth: (usable * (c.weight ?? 1)) / totalWeight }]),
     ),
