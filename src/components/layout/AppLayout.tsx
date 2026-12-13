@@ -6,6 +6,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { APP_NAME } from '@/lib/constants';
 import { formatDateLong, todayISO } from '@/lib/date';
 import { cn } from '@/lib/utils';
+import { cleanUpSharedPdfs } from '@/services/settingsService';
 import { GlobalSearch } from './GlobalSearch';
 import { initialsOf, NAV_ITEMS } from './navigation';
 import { OverlayProvider } from './Overlays';
@@ -107,6 +108,21 @@ export function AppLayout() {
   useEffect(() => {
     document.title = companyName;
   }, [companyName]);
+
+  // Once a day, quietly delete shared statement PDFs older than 30 days to save storage.
+  const businessId = settings?.business_id;
+  useEffect(() => {
+    if (!businessId) return;
+    const key = 'shared-pdf-cleanup';
+    const today = todayISO();
+    try {
+      if (localStorage.getItem(key) === today) return;
+      localStorage.setItem(key, today);
+    } catch {
+      // Private browsing: just run it this session.
+    }
+    void cleanUpSharedPdfs(businessId).catch(() => undefined);
+  }, [businessId]);
 
   return (
     <OverlayProvider>
