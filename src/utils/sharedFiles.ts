@@ -1,5 +1,8 @@
-/** Shared statement PDFs are kept this long, then deleted to save storage. */
-export const SHARE_KEEP_DAYS = 30;
+/**
+ * Shared statement PDFs are deleted once their 7-day link has expired. The folder
+ * name records only the upload day, so one extra day guarantees no working link is cut short.
+ */
+export const SHARE_KEEP_DAYS = 8;
 
 /** Reads the upload date from a shared folder name such as "2026-12-13_<uuid>"; null for older, undated folders. */
 export function sharedFolderDate(folderName: string): Date | null {

@@ -69,8 +69,8 @@ export async function uploadSharedPdf(businessId: string, pdf: Blob, fileName: s
 const CLEANUP_BATCH = 40;
 
 /**
- * Deletes shared statement PDFs older than 30 days. Their links stop working
- * after 7 days, so nothing a client can still open is removed. Works through
+ * Deletes shared statement PDFs whose 7-day link has expired, so nothing a
+ * client can still open is removed. Works through
  * the Storage API under the owner's own permissions; at most 40 folders per run.
  */
 export async function cleanUpSharedPdfs(businessId: string, now: Date = new Date()): Promise<number> {

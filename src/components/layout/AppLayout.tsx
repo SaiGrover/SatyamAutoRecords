@@ -109,7 +109,7 @@ export function AppLayout() {
     document.title = companyName;
   }, [companyName]);
 
-  // Once a day, quietly delete shared statement PDFs older than 30 days to save storage.
+  // Once a day, quietly delete shared statement PDFs whose 7-day link has expired, to save storage.
   const businessId = settings?.business_id;
   useEffect(() => {
     if (!businessId) return;

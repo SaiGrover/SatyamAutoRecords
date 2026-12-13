@@ -247,10 +247,10 @@ describe('shared PDF clean-up', () => {
     expect(sharedFolderDate('2026-11-01_3f2a')?.toISOString().slice(0, 10)).toBe('2026-11-01');
     expect(sharedFolderDate('0b0e4c3e-1111-2222-3333-444455556666')).toBeNull();
   });
-  it('keeps files for 30 days and only then treats them as expired', () => {
-    expect(SHARE_KEEP_DAYS).toBe(30);
-    expect(isOlderThan(sharedFolderDate('2026-11-01_x')!, now, SHARE_KEEP_DAYS)).toBe(true);
-    expect(isOlderThan(sharedFolderDate('2026-11-20_x')!, now, SHARE_KEEP_DAYS)).toBe(false);
+  it('keeps files while their 7-day link can still work and only then treats them as expired', () => {
+    expect(SHARE_KEEP_DAYS).toBe(8);
+    expect(isOlderThan(sharedFolderDate('2026-12-04_x')!, now, SHARE_KEEP_DAYS)).toBe(true);
+    expect(isOlderThan(sharedFolderDate('2026-12-06_x')!, now, SHARE_KEEP_DAYS)).toBe(false);
     expect(isOlderThan(sharedFolderDate('2026-12-13_x')!, now, SHARE_KEEP_DAYS)).toBe(false);
   });
 });
