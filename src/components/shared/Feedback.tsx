@@ -1,4 +1,5 @@
 import { AlertTriangle, Loader2, type LucideIcon } from 'lucide-react';
+import { missingSupabaseSettings } from '@/lib/supabase';
 import type { ReactNode } from 'react';
 import { APP_NAME } from '@/lib/constants';
 import { cn, errorMessage } from '@/lib/utils';
@@ -90,6 +91,12 @@ export function SetupNotice() {
         <pre className="mt-4 overflow-x-auto rounded-lg bg-canvas p-4 text-sm text-ink">
           {'VITE_SUPABASE_URL=https://your-project.supabase.co\nVITE_SUPABASE_ANON_KEY=your-publishable-key'}
         </pre>
+        {missingSupabaseSettings.length > 0 && (
+          <p className="mt-4 text-[15px] leading-relaxed text-ink">
+            Missing in this build: <strong>{missingSupabaseSettings.join(' and ')}</strong>. On Vercel, check the name is spelled exactly like this, that
+            it is ticked for Production, then redeploy.
+          </p>
+        )}
       </div>
     </div>
   );

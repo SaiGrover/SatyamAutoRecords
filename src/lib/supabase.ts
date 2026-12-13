@@ -1,11 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database.types';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const env = import.meta.env as Record<string, string | undefined>;
+const clean = (value: string | undefined) => value?.trim().replace(/^["']|["']$/g, '') || undefined;
+
+const url = clean(env.VITE_SUPABASE_URL);
+// Supabase calls the same public key "anon" or "publishable" depending on where you copy it from.
+const anonKey = clean(env.VITE_SUPABASE_ANON_KEY) ?? clean(env.VITE_SUPABASE_PUBLISHABLE_KEY) ?? clean(env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY);
 
 /** False when the app was built without its Supabase settings; the UI shows setup help instead of crashing. */
 export const isSupabaseConfigured = Boolean(url && anonKey);
+
+/** Names of the settings this build did not receive, for the setup screen. */
+export const missingSupabaseSettings = [!url && 'VITE_SUPABASE_URL', !anonKey && 'VITE_SUPABASE_ANON_KEY'].filter(Boolean) as string[];
 
 /**
  * The single Supabase client for the whole app. It uses only the public
