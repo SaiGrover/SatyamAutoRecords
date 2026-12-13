@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Wand2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ClientPicker, type PickedClient } from '@/components/clients/ClientPicker';
 import { Button } from '@/components/shared/Button';
-import { Money } from '@/components/shared/DataDisplay';
 import { LoadingBlock, Notice } from '@/components/shared/Feedback';
 import { numberValue, SelectField, TextAreaField, TextField } from '@/components/shared/Field';
 import { Modal } from '@/components/shared/Modal';
@@ -14,11 +12,11 @@ import { useRecordPayment } from '@/hooks/usePayments';
 import { useSettings } from '@/hooks/useSettings';
 import { usePendingInvoices } from '@/hooks/useTransactions';
 import { PAYMENT_METHODS } from '@/lib/constants';
-import { formatINR, subtractMoney } from '@/lib/currency';
-import { formatDate, todayISO } from '@/lib/date';
+import { formatINR } from '@/lib/currency';
+import { todayISO } from '@/lib/date';
 import { errorMessage, newIdempotencyKey } from '@/lib/utils';
 import { paymentSchema, type PaymentFormValues } from '@/schemas/paymentSchema';
-import { allocatedTotal, autoAllocate, toAllocationPayload, totalDue, validateAllocation, type AllocationMap, type PayableItem } from '@/utils/allocation';
+import { autoAllocate, toAllocationPayload, totalDue, validateAllocation, type PayableItem } from '@/utils/allocation';
 
 export interface RecordPaymentTarget {
   clientId?: string;
@@ -40,8 +38,6 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
   const recordPayment = useRecordPayment();
 
   const [client, setClient] = useState<PickedClient | null>(null);
-  const [allocations, setAllocations] = useState<AllocationMap>({});
-  const [touchedAllocations, setTouchedAllocations] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // One key per attempt to record a payment. It is reused if the same request
   // is sent again (double click, retry after a network error), so the database
@@ -68,8 +64,6 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
     if (!open) return;
     idempotencyKey.current = newIdempotencyKey();
     setFailure(null);
-    setAllocations({});
-    setTouchedAllocations(false);
     setClient(target?.clientId && target.clientName ? { id: target.clientId, business_name: target.clientName } : null);
     reset({
       client_id: target?.clientId ?? '',
@@ -112,31 +106,36 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
   const due = totalDue(items);
   const presetKey = target?.transactionId ? `invoice:${target.transactionId}` : null;
 
-  // Until the owner edits the split by hand, keep it in step with the amount:
-  // the chosen invoice first (when opened from an invoice), then oldest first.
-  useEffect(() => {
-    if (touchedAllocations || items.length === 0) return;
-    const value = Number.isFinite(amount) ? amount : 0;
-    const ordered = presetKey ? [...items.filter((i) => i.key === presetKey), ...items.filter((i) => i.key !== presetKey)] : items;
-    setAllocations(autoAllocate(value, ordered));
-  }, [amount, items, presetKey, touchedAllocations]);
+  // The payment is applied automatically: to the chosen invoice first (when
+  // opened from an invoice), then to the oldest dues. Nothing to fill in by hand.
+  const ordered = useMemo(
+    () => (presetKey ? [...items.filter((i) => i.key === presetKey), ...items.filter((i) => i.key !== presetKey)] : items),
+    [items, presetKey],
+  );
+  const validAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  const allocations = useMemo(() => autoAllocate(validAmount, ordered), [validAmount, ordered]);
+  const tooMuch = validAmount > due;
+  const appliedTo = ordered
+    .filter((i) => (allocations[i.key] ?? 0) > 0)
+    .map((i) => `${i.label.replace(/^invoice /, '')} (${formatINR(allocations[i.key])})`)
+    .join(', ');
 
   // Opened from an invoice: start with that invoice's full balance.
   useEffect(() => {
-    if (!open || !presetKey || touchedAllocations) return;
+    if (!open || !presetKey) return;
     const preset = items.find((i) => i.key === presetKey);
     if (preset && !(amount > 0)) setValue('amount', preset.balance);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, presetKey, items]);
 
-  const applied = allocatedTotal(allocations);
-  const unapplied = subtractMoney(Number.isFinite(amount) ? amount : 0, applied);
-  const allocationError = amount > 0 && items.length > 0 ? validateAllocation(amount, allocations, items) : null;
   const loadingDues = Boolean(client) && (pending.isLoading || opening.isLoading);
 
   const submit = handleSubmit(async (values) => {
     setFailure(null);
-    const problem = validateAllocation(values.amount, allocations, items);
+    const problem =
+      values.amount > due
+        ? `${formatINR(values.amount)} is more than the ${formatINR(due)} this client owes.`
+        : validateAllocation(values.amount, allocations, items);
     if (problem) {
       setFailure(problem);
       return;
@@ -171,9 +170,8 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
       open={open}
       onClose={onClose}
       busy={recordPayment.isPending}
-      size="lg"
+      size="md"
       title="Record payment"
-      description="Every payment is saved as a receipt and applied to one or more invoices."
       footer={
         <>
           <Button onClick={onClose} disabled={recordPayment.isPending}>
@@ -190,8 +188,6 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
           value={client}
           onChange={(next) => {
             setClient(next);
-            setAllocations({});
-            setTouchedAllocations(false);
             idempotencyKey.current = newIdempotencyKey();
           }}
           label="Client"
@@ -232,85 +228,13 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
               <TextField label="Reference number" placeholder="UPI ref, cheque no., etc." autoComplete="off" error={errors.reference_number?.message} {...register('reference_number')} />
             </div>
 
-            <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[15px] font-semibold text-ink">Apply to invoices</h3>
-                <Button
-                  size="sm"
-                  icon={Wand2}
-                  disabled={!(amount > 0)}
-                  onClick={() => {
-                    setTouchedAllocations(true);
-                    setAllocations(autoAllocate(amount, items));
-                  }}
-                >
-                  Apply to oldest first
-                </Button>
-              </div>
-              <div className="overflow-x-auto rounded-xl border border-line">
-                <table className="w-full min-w-[520px] text-[15px]">
-                  <thead className="bg-canvas text-left text-sm font-semibold text-ink">
-                    <tr>
-                      <th className="px-3 py-2.5">Invoice</th>
-                      <th className="px-3 py-2.5">Date</th>
-                      <th className="px-3 py-2.5 text-right">Due</th>
-                      <th className="w-40 px-3 py-2.5 text-right">Apply now</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((item) => {
-                      const value = allocations[item.key] ?? 0;
-                      const over = value > item.balance;
-                      return (
-                        <tr key={item.key} className="border-t border-line">
-                          <td className="px-3 py-2.5 font-medium capitalize">{item.label.replace(/^invoice /, '')}</td>
-                          <td className="px-3 py-2.5 text-muted">{formatDate(item.date)}</td>
-                          <td className="px-3 py-2.5 text-right">
-                            <Money value={item.balance} />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              step="0.01"
-                              min="0"
-                              aria-label={`Amount to apply to ${item.label}`}
-                              value={value === 0 ? '' : value}
-                              placeholder="0"
-                              onChange={(e) => {
-                                setTouchedAllocations(true);
-                                idempotencyKey.current = newIdempotencyKey();
-                                const next = e.target.value === '' ? 0 : Number(e.target.value);
-                                setAllocations((current) => ({ ...current, [item.key]: Number.isFinite(next) ? next : 0 }));
-                              }}
-                              className={`tabular h-10 w-full rounded-lg border bg-surface px-3 text-right text-[15px] focus:ring-2 focus:ring-accent/20 focus:outline-none ${over ? 'border-danger' : 'border-line-strong focus:border-accent'}`}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot className="border-t border-line bg-canvas text-[15px] font-semibold">
-                    <tr>
-                      <td className="px-3 py-2.5" colSpan={2}>
-                        Applied
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <Money value={due} />
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <Money value={applied} />
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-              {amount > 0 && (
-                <p className={`mt-2 text-sm ${allocationError ? 'text-danger' : 'text-success'}`} role="status">
-                  {allocationError ?? `The full ${formatINR(amount)} is applied. Remaining payment: ${formatINR(unapplied)}.`}
-                </p>
-              )}
-            </div>
+            {validAmount > 0 && (
+              <p className={`rounded-lg px-3.5 py-3 text-[15px] ${tooMuch ? 'bg-danger-soft text-danger' : 'bg-canvas text-ink'}`} role="status">
+                {tooMuch
+                  ? `${formatINR(validAmount)} is more than the ${formatINR(due)} this client owes.`
+                  : `Will be applied to ${appliedTo}. Still due after this: ${formatINR(due - validAmount)}.`}
+              </p>
+            )}
 
             <TextAreaField label="Notes" rows={2} error={errors.notes?.message} {...register('notes')} />
           </>

@@ -203,7 +203,7 @@ export default function Transactions() {
             <FilterInput
               type="search"
               aria-label="Search transactions"
-              placeholder="Search by client, invoice…"
+              placeholder="Search by client, invoice, mobile…"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="pl-11"

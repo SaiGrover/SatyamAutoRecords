@@ -170,3 +170,49 @@ describe('create_client() duplicate protection', () => {
     expect(rows[0].n).toBe(1);
   });
 });
+
+describe('search by mobile number', () => {
+  let owner: TestOwner;
+  let other: TestOwner;
+  let sharma: string;
+
+  beforeAll(async () => {
+    owner = await createOwner();
+    other = await createOwner();
+    sharma = await rpc<string>(owner.db, 'create_client', {
+      p_client: { business_name: 'Sharma Auto Parts', phone: '98765 43210', whatsapp_number: '+91 99990 00111' },
+    });
+    await rpc<string>(owner.db, 'create_client', { p_client: { business_name: 'Gupta Motors', phone: '9811122233' } });
+    await rpc<string>(other.db, 'create_client', { p_client: { business_name: 'Other Shop', phone: '9876543210' } });
+  });
+
+  const ids = async (db: TestOwner['db'], phone: string) =>
+    (await db.query('select public.find_clients_by_phone($1) as id', [phone])).rows.map((r) => r.id);
+
+  it('finds a client by full, partial or formatted number, including the WhatsApp number', async () => {
+    expect(await ids(owner.db, '9876543210')).toEqual([sharma]);
+    expect(await ids(owner.db, '+91 98765-43210')).toEqual([sharma]);
+    expect(await ids(owner.db, '098765 43210')).toEqual([sharma]);
+    expect(await ids(owner.db, '43210')).toEqual([sharma]);
+    expect(await ids(owner.db, '9999000111')).toEqual([sharma]);
+  });
+
+  it('ignores text that is not a phone number and very short digit strings', async () => {
+    expect(await ids(owner.db, 'sharma')).toEqual([]);
+    expect(await ids(owner.db, '98')).toEqual([]);
+    expect(await ids(owner.db, '0000000')).toEqual([]);
+  });
+
+  it('never returns another business\'s clients', async () => {
+    expect(await ids(other.db, '9876543210')).toHaveLength(1);
+    expect(await ids(other.db, '9876543210')).not.toContain(sharma);
+  });
+
+  it('lists the client in the picker search as an option, never as an exact match', async () => {
+    const rows = await rpcRows<{ id: string; match_type: string }>(owner.db, 'search_similar_clients', { p_query: '98765 43210' });
+    expect(rows.map((r) => r.id)).toEqual([sharma]);
+    expect(rows[0].match_type).toBe('medium');
+    const byName = await rpcRows<{ id: string; match_type: string }>(owner.db, 'search_similar_clients', { p_query: 'Sharma Auto Parts' });
+    expect(byName[0]).toMatchObject({ id: sharma, match_type: 'exact' });
+  });
+});

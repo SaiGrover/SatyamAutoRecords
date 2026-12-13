@@ -204,7 +204,7 @@ export function ClientPicker({ value, onChange, allowCreate = false, label = 'Cl
           autoComplete="off"
           autoFocus={autoFocus}
           value={text}
-          placeholder={allowCreate ? 'Type the business name, e.g. Sharma Auto Parts' : 'Search for a client'}
+          placeholder={allowCreate ? 'Type the business name or mobile number' : 'Search for a client'}
           onChange={(e) => {
             setText(e.target.value);
             setOpen(true);

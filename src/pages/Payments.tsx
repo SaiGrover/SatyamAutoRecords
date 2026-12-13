@@ -70,7 +70,7 @@ export default function Payments() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-56 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted" aria-hidden />
-            <FilterInput type="search" aria-label="Search payments" placeholder="Search by client, reference, invoice…" value={searchText} onChange={(e) => setSearchText(e.target.value)} className="pl-11" />
+            <FilterInput type="search" aria-label="Search payments" placeholder="Search by client, mobile, reference…" value={searchText} onChange={(e) => setSearchText(e.target.value)} className="pl-11" />
           </div>
           <FilterSelect aria-label="Filter by client" value={filters.clientId} onChange={(e) => update({ clientId: e.target.value })} className="max-w-56 flex-1 sm:flex-none">
             <option value="">All clients</option>

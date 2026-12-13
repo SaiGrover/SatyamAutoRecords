@@ -145,7 +145,10 @@ export default function AddTransaction() {
     reset(blankForm(settings.data?.default_payment_method));
     if (!sameClient) setClient(null);
     else setValue('client_id', client?.id ?? '');
-    void suggested.refetch();
+    // The cached suggestion may already be the new number, so fill it in explicitly.
+    void suggested.refetch().then((result) => {
+      if (result.data && !getValues('invoice_number')) setValue('invoice_number', result.data);
+    });
     window.scrollTo({ top: 0 });
   };
 

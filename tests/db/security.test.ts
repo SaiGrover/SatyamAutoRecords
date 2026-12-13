@@ -189,7 +189,7 @@ describe('authentication', () => {
        where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     expect(rows.map((r) => r.proname)).toEqual([
       'allocate_payment_to_invoices', 'create_client', 'create_transaction_with_initial_payment',
-      'get_client_financial_summary', 'get_outstanding_report', 'keep_alive', 'normalize_business_name', 'record_payment',
+      'find_clients_by_phone', 'get_client_financial_summary', 'get_outstanding_report', 'keep_alive', 'normalize_business_name', 'record_payment',
       'search_similar_clients', 'set_opening_balance', 'suggest_invoice_number', 'update_transaction_details',
       'void_payment', 'void_transaction',
     ]);

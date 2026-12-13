@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { findClientIdsByPhone } from './clientService';
 import { chunk, escapeFilterValue, toAppError } from '@/lib/utils';
 import type { AllocationRow, LedgerRow, PageResult, TransactionItem } from '@/types';
 
@@ -27,7 +28,7 @@ const FETCH_BATCH = 1000;
  * function, so what is exported is exactly what the filters describe.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyFilters<Q extends { eq: any; neq: any; gt: any; gte: any; lte: any; or: any }>(query: Q, filters: LedgerFilters): Q {
+function applyFilters<Q extends { eq: any; neq: any; gt: any; gte: any; lte: any; or: any }>(query: Q, filters: LedgerFilters, phoneClientIds: string[] = []): Q {
   let q = query;
   switch (filters.status) {
     case 'void': q = q.eq('status', 'void'); break;
@@ -40,13 +41,18 @@ function applyFilters<Q extends { eq: any; neq: any; gt: any; gte: any; lte: any
   if (filters.from) q = q.gte('transaction_date', filters.from);
   if (filters.to) q = q.lte('transaction_date', filters.to);
   const term = escapeFilterValue(filters.search);
-  if (term) q = q.or(`invoice_number.ilike.%${term}%,client_name.ilike.%${term}%,description.ilike.%${term}%`);
+  if (term) {
+    const parts = [`invoice_number.ilike.%${term}%`, `client_name.ilike.%${term}%`, `description.ilike.%${term}%`];
+    if (phoneClientIds.length) parts.push(`client_id.in.(${phoneClientIds.join(',')})`);
+    q = q.or(parts.join(','));
+  }
   return q;
 }
 
 export async function listLedger(filters: LedgerFilters, page: number, pageSize: number): Promise<PageResult<LedgerRow>> {
   const from = (page - 1) * pageSize;
-  const { data, error, count } = await applyFilters(supabase.from('transaction_balances').select('*', { count: 'exact' }), filters)
+  const phoneIds = await findClientIdsByPhone(filters.search);
+  const { data, error, count } = await applyFilters(supabase.from('transaction_balances').select('*', { count: 'exact' }), filters, phoneIds)
     .order(filters.sort, { ascending: filters.ascending, nullsFirst: false })
     .order('created_at', { ascending: false })
     .range(from, from + pageSize - 1);
@@ -57,8 +63,9 @@ export async function listLedger(filters: LedgerFilters, page: number, pageSize:
 /** Every row matching the filters, across all pages. Used for "select all filtered" and exports. */
 export async function fetchAllLedger(filters: LedgerFilters): Promise<LedgerRow[]> {
   const all: LedgerRow[] = [];
+  const phoneIds = await findClientIdsByPhone(filters.search);
   for (let from = 0; ; from += FETCH_BATCH) {
-    const { data, error } = await applyFilters(supabase.from('transaction_balances').select('*'), filters)
+    const { data, error } = await applyFilters(supabase.from('transaction_balances').select('*'), filters, phoneIds)
       .order(filters.sort, { ascending: filters.ascending, nullsFirst: false })
       .order('created_at', { ascending: false })
       .order('id')

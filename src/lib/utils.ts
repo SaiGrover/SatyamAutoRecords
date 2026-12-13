@@ -58,3 +58,9 @@ export function chunk<T>(items: T[], size: number): T[][] {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
+
+/** True when a search box holds a phone number (3+ digits, with optional + - ( ) . and spaces). */
+export function isPhoneSearch(value: string): boolean {
+  const text = value.trim();
+  return /^[0-9+() .-]+$/.test(text) && text.replace(/\D/g, '').length >= 3;
+}

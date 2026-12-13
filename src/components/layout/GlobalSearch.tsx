@@ -59,7 +59,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder="Search clients, invoices…"
+        placeholder="Search clients, invoices, mobile…"
         aria-label="Search clients and invoices"
         className="h-11 w-full rounded-lg border border-line-strong bg-surface pr-3 pl-11 text-[15px] text-ink placeholder:text-muted/80 focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
       />

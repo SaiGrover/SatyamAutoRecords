@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { findClientIdsByPhone } from './clientService';
 import { escapeFilterValue, toAppError } from '@/lib/utils';
 import type { AllocationRow, PageResult, PaymentRow } from '@/types';
 
@@ -14,7 +15,7 @@ export interface PaymentFilters {
 export const DEFAULT_PAYMENT_FILTERS: PaymentFilters = { search: '', clientId: '', method: '', from: '', to: '', includeVoid: false };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyFilters<Q extends { eq: any; is: any; gte: any; lte: any; or: any }>(query: Q, filters: PaymentFilters): Q {
+function applyFilters<Q extends { eq: any; is: any; gte: any; lte: any; or: any }>(query: Q, filters: PaymentFilters, phoneClientIds: string[] = []): Q {
   let q = query;
   if (!filters.includeVoid) q = q.is('voided_at', null);
   if (filters.clientId) q = q.eq('client_id', filters.clientId);
@@ -22,13 +23,18 @@ function applyFilters<Q extends { eq: any; is: any; gte: any; lte: any; or: any 
   if (filters.from) q = q.gte('payment_date', filters.from);
   if (filters.to) q = q.lte('payment_date', filters.to);
   const term = escapeFilterValue(filters.search);
-  if (term) q = q.or(`client_name.ilike.%${term}%,reference_number.ilike.%${term}%,allocated_to.ilike.%${term}%`);
+  if (term) {
+    const parts = [`client_name.ilike.%${term}%`, `reference_number.ilike.%${term}%`, `allocated_to.ilike.%${term}%`];
+    if (phoneClientIds.length) parts.push(`client_id.in.(${phoneClientIds.join(',')})`);
+    q = q.or(parts.join(','));
+  }
   return q;
 }
 
 export async function listPayments(filters: PaymentFilters, page: number, pageSize: number): Promise<PageResult<PaymentRow>> {
   const from = (page - 1) * pageSize;
-  const { data, error, count } = await applyFilters(supabase.from('payment_details').select('*', { count: 'exact' }), filters)
+  const phoneIds = await findClientIdsByPhone(filters.search);
+  const { data, error, count } = await applyFilters(supabase.from('payment_details').select('*', { count: 'exact' }), filters, phoneIds)
     .order('payment_date', { ascending: false })
     .order('created_at', { ascending: false })
     .range(from, from + pageSize - 1);
@@ -38,8 +44,9 @@ export async function listPayments(filters: PaymentFilters, page: number, pageSi
 
 export async function fetchAllPayments(filters: PaymentFilters): Promise<PaymentRow[]> {
   const all: PaymentRow[] = [];
+  const phoneIds = await findClientIdsByPhone(filters.search);
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await applyFilters(supabase.from('payment_details').select('*'), filters)
+    const { data, error } = await applyFilters(supabase.from('payment_details').select('*'), filters, phoneIds)
       .order('payment_date', { ascending: false })
       .order('created_at', { ascending: false })
       .order('id')

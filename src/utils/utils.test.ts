@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatAmount, formatINR, hasAtMostDecimals, lineTotal, subtractMoney, sumMoney, toPaise } from '@/lib/currency';
+import { isPhoneSearch } from '@/lib/utils';
 import { addDaysISO, formatDate, isValidISODate, todayISO } from '@/lib/date';
 import type { ClientMatch, LedgerRow, OpeningBalance, PaymentRow } from '@/types';
 import { allocatedTotal, autoAllocate, toAllocationPayload, totalDue, validateAllocation, type PayableItem } from './allocation';
@@ -224,5 +225,15 @@ describe('WhatsApp', () => {
     const url = buildWhatsAppUrl('919876543210', message);
     expect(url.startsWith('https://wa.me/919876543210?text=Dear%20Sharma')).toBe(true);
     expect(decodeURIComponent(url.split('text=')[1])).toBe(message);
+  });
+});
+
+describe('phone search detection', () => {
+  it('treats digit-only text as a phone search', () => {
+    expect(isPhoneSearch('98765 43210')).toBe(true);
+    expect(isPhoneSearch('+91-98765')).toBe(true);
+    expect(isPhoneSearch('98')).toBe(false);
+    expect(isPhoneSearch('INV-0042')).toBe(false);
+    expect(isPhoneSearch('Sharma 98765')).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { escapeFilterValue, toAppError } from '@/lib/utils';
+import { escapeFilterValue, toAppError, isPhoneSearch } from '@/lib/utils';
 import type { Client, ClientBalance, ClientMatch, ClientSummary, ClientUpdate, OpeningBalance, PageResult } from '@/types';
 import { normalizeClientName } from '@/utils/normalizeClientName';
 import type { ClientFormValues } from '@/schemas/clientSchema';
@@ -22,6 +22,17 @@ export async function searchSimilarClients(query: string, limit = 8): Promise<Cl
   return data ?? [];
 }
 
+/**
+ * Ids of clients whose phone, alternate phone or WhatsApp number contains the
+ * searched digits. Returns [] unless the search looks like a phone number.
+ */
+export async function findClientIdsByPhone(search: string): Promise<string[]> {
+  if (!isPhoneSearch(search)) return [];
+  const { data, error } = await supabase.rpc('find_clients_by_phone', { p_phone: search.trim() });
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
+
 /** Lightweight id + name list used for instant (Fuse.js) suggestions and for filter dropdowns. */
 export async function listClientNames(): Promise<Pick<Client, 'id' | 'business_name' | 'is_active'>[]> {
   const { data, error } = await supabase
@@ -34,6 +45,7 @@ export async function listClientNames(): Promise<Pick<Client, 'id' | 'business_n
 }
 
 export async function listClients(params: ClientListParams): Promise<PageResult<ClientBalance>> {
+  const phoneIds = await findClientIdsByPhone(params.search);
   let query = supabase.from('client_balances').select('*', { count: 'exact' });
 
   const normalized = normalizeClientName(params.search);
@@ -41,6 +53,7 @@ export async function listClients(params: ClientListParams): Promise<PageResult<
     const raw = escapeFilterValue(params.search);
     const parts = [`normalized_business_name.ilike.%${escapeFilterValue(normalized)}%`];
     if (raw) parts.push(`phone.ilike.%${raw}%`, `contact_person.ilike.%${raw}%`);
+    if (phoneIds.length) parts.push(`id.in.(${phoneIds.join(',')})`);
     query = query.or(parts.join(','));
   }
 

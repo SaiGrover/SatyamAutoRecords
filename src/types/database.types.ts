@@ -398,6 +398,7 @@ export type Database = {
       };
       suggest_invoice_number: { Args: Record<PropertyKey, never>; Returns: string };
       keep_alive: { Args: Record<PropertyKey, never>; Returns: string };
+      find_clients_by_phone: { Args: { p_phone: string }; Returns: string[] };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

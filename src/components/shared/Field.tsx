@@ -114,7 +114,7 @@ export const FilterSelect = forwardRef<HTMLSelectElement, SelectHTMLAttributes<H
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(CONTROL, 'h-11 w-auto min-w-36 pr-8 font-medium', className)} {...props}>
+    <select ref={ref} className={cn(CONTROL.replace('block w-full ', ''), 'h-11 min-w-36 pr-8 font-medium', className)} {...props}>
       {children}
     </select>
   );

@@ -13,7 +13,7 @@ goes through a PostgreSQL function that runs in one database transaction.
 
 | Area | Details |
 | --- | --- |
-| Transactions ledger | Search, filter by client / status / date, sort, pagination, tick rows on a page or select everything that matches the filters |
+| Transactions ledger | Search by client, invoice or mobile number, filter by client / status / date, sort, pagination, tick rows on a page or select everything that matches the filters |
 | Add transaction | Client name first with duplicate detection, line items, automatic total, payment received now |
 | Clients | Details, WhatsApp number, opening balance, account summary, invoice and payment history |
 | Payments | Part or full payments, one payment across several invoices, oldest-first auto allocation, receipts |
@@ -54,7 +54,7 @@ npm run dev
 
 ```
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=<publishable (anon) key>
+VITE_SUPABASE_ANON_KEY=<publishable (anon) key>
 ```
 
 Only the publishable key belongs here. **Never put the service-role key in this app or in Vercel.**
@@ -76,8 +76,8 @@ the Actions tab if that happens.
 ## Tests
 
 ```bash
-npm test          # 28 unit tests: money, dates, name matching, allocation, selection, statements, CSV, PDF
-npm run test:db   # 113 database tests against a real PostgreSQL started for the run
+npm test          # 29 unit tests: money, dates, name matching, allocation, selection, statements, CSV, PDF
+npm run test:db   # 117 database tests against a real PostgreSQL started for the run
 npm run test:all
 ```
 
