@@ -31,6 +31,7 @@ export function BrandName({ name, className }: { name: string; className?: strin
 export function Sidebar() {
   const { user, signOut } = useAuth();
   const { data: settings } = useSettings();
+  const ownerName = settings?.authorized_signatory?.trim() || null;
   const { data: logo } = useLogo(settings?.logo_url);
   const companyName = settings?.company_name ?? APP_NAME;
 
@@ -68,7 +69,7 @@ export function Sidebar() {
       <div className="px-3 py-4">
         <div className="flex items-center gap-3 px-2.5 py-2">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-accent">
-            {initialsOf(user?.email)}
+            {initialsOf(ownerName ?? user?.email)}
           </span>
           <div className="min-w-0">
             <p className="truncate text-[15px] font-medium text-white" title={user?.email ?? ''}>

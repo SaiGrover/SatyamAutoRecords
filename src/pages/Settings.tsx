@@ -223,7 +223,7 @@ export default function Settings() {
             </div>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <TextField label="Header line" hint="Optional line under the company name, e.g. “Dealers in all kinds of auto spare parts”." value={draft.letterhead_header ?? ''} onChange={(e) => set('letterhead_header', e.target.value)} wrapperClassName="sm:col-span-2" />
-              <TextField label="Authorised signatory" hint="Printed under the signature line." value={draft.authorized_signatory ?? ''} onChange={(e) => set('authorized_signatory', e.target.value)} />
+              <TextField label="Owner name" hint="Its initials show in the menu, and it is printed under the signature line on PDFs." value={draft.authorized_signatory ?? ''} onChange={(e) => set('authorized_signatory', e.target.value)} />
               <TextField label="Footer" hint="Printed at the bottom of every page." value={draft.footer_text ?? ''} onChange={(e) => set('footer_text', e.target.value)} />
             </div>
             <Button className="mt-5" icon={Download} onClick={() => void previewLetterhead().catch((error) => toast.error(errorMessage(error)))}>

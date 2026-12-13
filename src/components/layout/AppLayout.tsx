@@ -13,6 +13,8 @@ import { BrandMark, Sidebar } from './Sidebar';
 
 function ProfileMenu() {
   const { user, signOut } = useAuth();
+  const { data: settings } = useSettings();
+  const ownerName = settings?.authorized_signatory?.trim() || null;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -34,7 +36,7 @@ function ProfileMenu() {
         aria-label="Account menu"
         className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-accent-soft"
       >
-        <span className="flex size-10 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white">{initialsOf(user?.email)}</span>
+        <span className="flex size-10 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white">{initialsOf(ownerName ?? user?.email)}</span>
         <ChevronDown className="size-4 text-muted" aria-hidden />
       </button>
       {open && (
