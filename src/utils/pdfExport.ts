@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatAmount } from '@/lib/currency';
+import { downloadBlob } from './csvExport';
 import { formatDate, todayISO } from '@/lib/date';
 import type { CompanySettings } from '@/types';
 import type { ExportDocument } from './exportDocuments';
@@ -100,6 +101,13 @@ function drawTitleBlock(doc: jsPDF, document: ExportDocument, startY: number): n
   doc.setFontSize(12.5);
   doc.text(document.title, pageWidth / 2, y, { align: 'center' });
 
+  // The one figure the client needs first: what is still to be paid.
+  if (document.pending !== undefined) {
+    y += 7;
+    doc.setFontSize(12);
+    doc.text(document.pending > 0 ? `Payment pending: Rs. ${formatAmount(document.pending)}` : 'No payment pending', pageWidth / 2, y, { align: 'center' });
+  }
+
   y += 8;
   doc.setFontSize(9.5);
   const left: [string, string][] = [];
@@ -182,7 +190,7 @@ function drawFooters(doc: jsPDF, company: LetterheadCompany) {
 /** Renders an export document on the company letterhead. */
 export function renderPdf(document: ExportDocument, company: LetterheadCompany, logo: string | null = null): jsPDF {
   const doc = new jsPDF({ orientation: document.orientation, unit: 'mm', format: 'a4' });
-  doc.setProperties({ title: `${document.title} - ${company.company_name}`, author: company.company_name, creator: company.company_name });
+  doc.setProperties({ title: document.fileName, author: company.company_name, creator: company.company_name });
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const usable = pageWidth - MARGIN * 2;
@@ -224,15 +232,33 @@ export function pdfBlob(doc: jsPDF): Blob {
   return doc.output('blob');
 }
 
+/** Saves the PDF under the given name (client name and date), never a browser-generated one. */
 export function downloadPdf(doc: jsPDF, fileName: string) {
-  doc.save(fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
+  downloadBlob(pdfBlob(doc), fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
 }
 
-/** Opens the browser's print dialog for the PDF. Returns false if a pop-up blocker stopped it. */
+/**
+ * Opens the browser's print dialog for the PDF from a hidden frame in this page,
+ * so no extra tab with a random address is opened.
+ */
 export function printPdf(doc: jsPDF): boolean {
   doc.autoPrint();
-  const url = URL.createObjectURL(doc.output('blob'));
-  const opened = window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return opened !== null;
+  const url = URL.createObjectURL(pdfBlob(doc));
+  const frame = window.document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  frame.src = url;
+  frame.onload = () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      window.open(url, '_blank');
+    }
+  };
+  window.document.body.appendChild(frame);
+  setTimeout(() => {
+    frame.remove();
+    URL.revokeObjectURL(url);
+  }, 10 * 60_000);
+  return true;
 }

@@ -88,13 +88,13 @@ export function PaymentReceiptModal({ paymentId, onClose, onOpenInvoice }: Props
                   <li key={a.id} className="flex items-center justify-between gap-4 px-4 py-3">
                     {a.transaction_id ? (
                       <button type="button" onClick={() => onOpenInvoice(a.transaction_id!)} className="text-left">
-                        <span className="block text-[15px] font-medium text-accent underline-offset-4 hover:underline">Invoice {a.invoice_number}</span>
+                        <span className="block text-[15px] font-medium text-accent underline-offset-4 hover:underline">Transaction of {formatDate(a.transaction_date)}</span>
                         <span className="block text-sm text-muted">
-                          {formatDate(a.transaction_date)}, invoice total {formatINR(a.invoice_total)}
+                          Total {formatINR(a.invoice_total)}
                         </span>
                       </button>
                     ) : (
-                      <span className="text-[15px] font-medium text-ink">Opening balance</span>
+                      <span className="text-[15px] font-medium text-ink">Previous balance</span>
                     )}
                     <Money value={a.allocated_amount} className="text-[15px] font-semibold" />
                   </li>
@@ -110,7 +110,7 @@ export function PaymentReceiptModal({ paymentId, onClose, onOpenInvoice }: Props
           {voiding && (
             <VoidForm
               what="payment"
-              explanation="The receipt stays in the records marked as void, and the invoices it was applied to go back to being unpaid by this amount. This cannot be undone."
+              explanation="The receipt stays in the records marked as void, and the transactions it was applied to go back to being unpaid by this amount. This cannot be undone."
               onCancel={() => setVoiding(false)}
               onConfirm={async (reason) => {
                 await voidPayment.mutateAsync({ id: receipt.id, reason });

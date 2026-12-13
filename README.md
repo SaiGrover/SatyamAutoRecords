@@ -1,6 +1,6 @@
 # Satyam Auto Store — Client Ledger
 
-A ledger for an automobile-parts business: clients, invoices, payments, statements and exports.
+A ledger for an automobile-parts business: clients, transactions, payments, statements and exports.
 There is no backend server. The React app talks straight to Supabase, and every money movement
 goes through a PostgreSQL function that runs in one database transaction.
 
@@ -13,13 +13,13 @@ goes through a PostgreSQL function that runs in one database transaction.
 
 | Area | Details |
 | --- | --- |
-| Transactions ledger | Search by client, invoice or mobile number, filter by client / status / date, sort, pagination, tick rows on a page or select everything that matches the filters |
+| Transactions ledger | Search by client, description or mobile number, filter by client / status / date, sort, pagination, tick rows on a page or select everything that matches the filters |
 | Add transaction | Client name first with duplicate detection, amount, optional description, payment received now |
-| Clients | Details, WhatsApp number, opening balance, account summary, invoice and payment history |
-| Payments | Part or full payments, one payment across several invoices, oldest-first auto allocation, receipts |
+| Clients | Details, WhatsApp number, account summary (total amount, amount paid, balance), transaction and payment history |
+| Payments | Part or full payments, one payment across several transactions, oldest-first auto allocation, receipts |
 | Exports | PDF on the company letterhead, CSV for Excel, print; always preceded by a preview of the count and totals |
 | WhatsApp | Opens the client's chat with a message typed and a 7-day private link to the PDF |
-| Settings | Company profile, letterhead, logo, invoice prefix, data export, backup, password |
+| Settings | Company profile, letterhead, logo, data export, backup, password |
 
 ## Set up Supabase
 
@@ -76,7 +76,7 @@ the Actions tab if that happens.
 ## Tests
 
 ```bash
-npm test          # 29 unit tests: money, dates, name matching, allocation, selection, statements, CSV, PDF
+npm test          # 30 unit tests: money, dates, name matching, allocation, selection, statements, CSV, PDF
 npm run test:db   # 117 database tests against a real PostgreSQL started for the run
 npm run test:all
 ```
@@ -115,9 +115,10 @@ selects a client, and the database refuses an exact duplicate even if two tabs t
   passes the actual PDF to WhatsApp through the share sheet. Fully automatic sending needs the paid WhatsApp Business API.
 - **Shared links:** anyone holding a statement link can open it until it expires after 7 days.
 - **One owner per business.** There are no staff accounts or roles.
-- **Editing:** invoice amounts, items and payments cannot be edited, only voided and re-entered. Invoice number,
-  dates, description and notes can be edited.
-- **Opening balance** can be set once per client.
+- **Editing:** transaction amounts and payments cannot be edited, only voided and re-entered. Due date,
+  description and notes can be edited.
+- **No invoice numbers in the app.** Each transaction gets an internal reference automatically; people
+  identify a transaction by client, date and amount. PDFs are named with the client name and date.
 - **Offline:** the app needs a connection; nothing financial is kept in the browser.
 
 ## Project layout

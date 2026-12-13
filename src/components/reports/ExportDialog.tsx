@@ -126,6 +126,12 @@ export function ExportDialog({ request, onClose }: Props) {
       description={sharing ? `To ${share?.clientName}` : document.title.charAt(0) + document.title.slice(1).toLowerCase()}
     >
       <div className="space-y-5">
+        {document.pending !== undefined && (
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-accent-soft px-4 py-3.5">
+            <p className="text-[15px] font-semibold text-ink">Payment pending{document.clientName ? ` from ${document.clientName}` : ''}</p>
+            <Money value={document.pending} className="text-xl font-semibold" />
+          </div>
+        )}
         <dl className="rounded-xl border border-line">
           {document.clientName && (
             <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">

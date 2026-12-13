@@ -56,12 +56,12 @@ export function validateAllocation(amount: number, allocations: AllocationMap, i
     allocated += paise;
   }
 
-  if (allocated === 0) return 'Apply the payment to at least one invoice.';
+  if (allocated === 0) return 'This payment is not applied to anything yet.';
   if (allocated < amountPaise) {
-    return `${formatINR(fromPaise(amountPaise - allocated))} of this payment is not applied to any invoice yet.`;
+    return `${formatINR(fromPaise(amountPaise - allocated))} of this payment is not applied to anything yet.`;
   }
   if (allocated > amountPaise) {
-    return `The invoices add up to ${formatINR(fromPaise(allocated))}, which is more than the ${formatINR(amount)} received.`;
+    return `The amounts add up to ${formatINR(fromPaise(allocated))}, which is more than the ${formatINR(amount)} received.`;
   }
   return null;
 }

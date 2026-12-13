@@ -15,7 +15,7 @@ const company = {
 const rows = (count: number): LedgerRow[] =>
   Array.from({ length: count }, (_, i) => ({
     id: String(i), client_id: 'c', client_name: `Client ${i % 7} Auto Parts`, invoice_number: `INV-${String(i + 1).padStart(4, '0')}`,
-    transaction_date: '2026-04-01', due_date: '2026-05-01', description: 'Clutch plate, brake pads, oil filter',
+    transaction_date: '2026-04-01', due_date: '2026-05-01', description: `Part ${i + 1}`,
     total_amount: 1000 + i, paid_amount: 400, balance: 600 + i, status: 'partial', is_overdue: false, created_at: '2026-04-01T00:00:00Z',
   })) as unknown as LedgerRow[];
 
@@ -47,14 +47,22 @@ describe('PDF export', () => {
     for (let p = 1; p <= pages; p += 1) {
       const text = pageText(doc, p);
       expect(text).toContain(`Page ${p} of ${pages}`);
-      expect(text).toContain('Invoice No.');
+      expect(text).toContain('Description');
     }
     // Every record is present exactly once, first and last included.
     const everything = Array.from({ length: pages }, (_, i) => pageText(doc, i + 1)).join('\n');
-    expect(everything.split('(INV-0001)').length - 1).toBe(1);
-    expect(everything.split('(INV-0180)').length - 1).toBe(1);
+    expect(everything.split('(Part 1)').length - 1).toBe(1);
+    expect(everything.split('(Part 180)').length - 1).toBe(1);
     expect(pageText(doc, pages)).toContain('Authorised Signatory');
     expect(document.recordCount).toBe(180);
+  });
+
+  it('prints the pending payment at the top when the export is for one client', () => {
+    const document = buildLedgerDocument(rows(3), { clientName: 'Sharma Auto Parts' });
+    document.pending = 11701;
+    const text = pageText(renderPdf(document, company), 1);
+    expect(text).toContain('(Payment pending: Rs. 11,701.00)');
+    expect(text).not.toContain('Invoice');
   });
 
   it('produces a real PDF file', async () => {

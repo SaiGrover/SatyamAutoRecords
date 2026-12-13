@@ -6,16 +6,15 @@ import { ClientFormModal } from '@/components/clients/ClientFormModal';
 import { useOverlays } from '@/components/layout/Overlays';
 import { Button, IconButton } from '@/components/shared/Button';
 import { ClientStatusBadge, Detail, Money, Pagination, Panel, StatusBadge, TD, TH } from '@/components/shared/DataDisplay';
-import { EmptyState, ErrorState, LoadingBlock, Notice } from '@/components/shared/Feedback';
-import { FilterSelect, TextAreaField, TextField } from '@/components/shared/Field';
-import { Modal } from '@/components/shared/Modal';
+import { EmptyState, ErrorState, LoadingBlock } from '@/components/shared/Feedback';
+import { FilterSelect } from '@/components/shared/Field';
 import { useToast } from '@/components/shared/Toast';
-import { useClient, useClientSummary, useOpeningBalance, useSetClientActive, useSetOpeningBalance } from '@/hooks/useClients';
+import { useClient, useClientSummary, useOpeningBalance, useSetClientActive } from '@/hooks/useClients';
 import { usePaymentList } from '@/hooks/usePayments';
 import { useLedger } from '@/hooks/useTransactions';
 import { paymentMethodLabel } from '@/lib/constants';
-import { hasAtMostDecimals } from '@/lib/currency';
-import { formatDate, todayISO } from '@/lib/date';
+import { sumMoney } from '@/lib/currency';
+import { formatDate } from '@/lib/date';
 import { cn, errorMessage } from '@/lib/utils';
 import { DEFAULT_PAYMENT_FILTERS, fetchAllPayments } from '@/services/paymentService';
 import { DEFAULT_LEDGER_FILTERS, fetchAllLedger, type LedgerStatusFilter } from '@/services/transactionService';
@@ -32,58 +31,6 @@ const INVOICE_FILTERS: { value: LedgerStatusFilter; label: string }[] = [
   { value: 'void', label: 'Void' },
 ];
 
-function OpeningBalanceModal({ clientId, open, onClose }: { clientId: string; open: boolean; onClose: () => void }) {
-  const toast = useToast();
-  const setOpening = useSetOpeningBalance(clientId);
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const [notes, setNotes] = useState('');
-  const [failure, setFailure] = useState<string | null>(null);
-
-  const save = async () => {
-    const value = Number(amount);
-    if (!(value > 0) || !hasAtMostDecimals(value, 2)) return setFailure('Enter an amount above ₹0 with at most 2 decimal places.');
-    if (!date || date > todayISO()) return setFailure('Choose a date that is not in the future.');
-    setFailure(null);
-    try {
-      await setOpening.mutateAsync({ amount: value, effectiveDate: date, notes: notes.trim() || null });
-      toast.success('Opening balance added');
-      onClose();
-    } catch (error) {
-      setFailure(errorMessage(error));
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      busy={setOpening.isPending}
-      size="sm"
-      title="Add opening balance"
-      description="Money this client already owed before you started using this software."
-      footer={
-        <>
-          <Button onClick={onClose} disabled={setOpening.isPending}>
-            Cancel
-          </Button>
-          <Button variant="primary" loading={setOpening.isPending} onClick={() => void save()}>
-            Add opening balance
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <Notice tone="info">An opening balance is a permanent ledger entry. It can be set once and cannot be edited afterwards, so check the amount.</Notice>
-        <TextField label="Amount owed" required type="number" inputMode="decimal" step="0.01" min="0" prefix="₹" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <TextField label="As on date" required type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />
-        <TextAreaField label="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        {failure && <Notice>{failure}</Notice>}
-      </div>
-    </Modal>
-  );
-}
-
 export default function ClientDetails() {
   const { clientId = '' } = useParams();
   const toast = useToast();
@@ -99,7 +46,6 @@ export default function ClientDetails() {
   const [page, setPage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
   const [editing, setEditing] = useState(false);
-  const [addingOpening, setAddingOpening] = useState(false);
   const [exporting, setExporting] = useState<'statement' | 'whatsapp' | 'payments' | null>(null);
 
   const invoices = useLedger({ ...DEFAULT_LEDGER_FILTERS, clientId, status, ascending: !newestFirst }, page, PAGE);
@@ -153,7 +99,9 @@ export default function ClientDetails() {
     setExporting('payments');
     try {
       const rows = await fetchAllPayments({ ...DEFAULT_PAYMENT_FILTERS, clientId });
-      openExport({ document: buildPaymentsDocument(rows, { clientName: c.business_name }), share: { clientName: c.business_name, number: shareNumber, outstanding: s?.outstanding ?? null } });
+      const document = buildPaymentsDocument(rows, { clientName: c.business_name });
+      document.pending = s?.outstanding;
+      openExport({ document, share: { clientName: c.business_name, number: shareNumber, outstanding: s?.outstanding ?? null } });
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -179,22 +127,22 @@ export default function ClientDetails() {
           </div>
           <p className="mt-1 text-[15px] text-muted">Client since {formatDate(c.created_at)}</p>
         </div>
-        <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+        <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap">
           <Link
             to={`/transactions/new?client=${c.id}`}
-            className={cn('inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[15px] font-medium text-white hover:bg-accent-hover sm:flex-none', !c.is_active && 'pointer-events-none opacity-50')}
+            className={cn('inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-[15px] font-medium whitespace-nowrap text-white hover:bg-accent-hover sm:px-4', !c.is_active && 'pointer-events-none opacity-50')}
             aria-disabled={!c.is_active}
           >
             <Plus className="size-[18px]" aria-hidden /> Add transaction
           </Link>
-          <Button icon={Wallet} className="flex-1 sm:flex-none" disabled={!s || s.outstanding <= 0} onClick={() => openRecordPayment({ clientId: c.id, clientName: c.business_name })}>
+          <Button icon={Wallet} className="px-3 whitespace-nowrap sm:px-4" disabled={!s || s.outstanding <= 0} onClick={() => openRecordPayment({ clientId: c.id, clientName: c.business_name })}>
             Record payment
           </Button>
-          <Button icon={FileDown} className="flex-1 sm:flex-none" loading={exporting === 'statement'} onClick={() => void exportStatement('statement')}>
-            Export statement
+          <Button icon={FileDown} className="px-3 whitespace-nowrap sm:px-4" loading={exporting === 'statement'} onClick={() => void exportStatement('statement')}>
+            Statement
           </Button>
-          <Button variant="whatsapp" icon={MessageCircle} className="flex-1 sm:flex-none" loading={exporting === 'whatsapp'} onClick={() => void exportStatement('whatsapp')}>
-            Share on WhatsApp
+          <Button variant="whatsapp" icon={MessageCircle} className="px-3 whitespace-nowrap sm:px-4" loading={exporting === 'whatsapp'} onClick={() => void exportStatement('whatsapp')}>
+            WhatsApp
           </Button>
         </div>
       </div>
@@ -209,57 +157,34 @@ export default function ClientDetails() {
             <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
           ) : (
             s && (
-              <div className="mt-4 grid gap-5 sm:grid-cols-[auto_1fr]">
-                <div className="rounded-xl bg-canvas px-5 py-4 sm:min-w-56">
-                  <p className="text-sm text-muted">Current outstanding</p>
-                  <Money value={s.outstanding} className={cn('mt-1 block text-3xl font-semibold', s.outstanding > 0 ? 'text-ink' : 'text-success')} />
-                  {s.overdue_amount > 0 && (
-                    <p className="mt-1 text-sm text-danger">
-                      <Money value={s.overdue_amount} /> overdue
-                    </p>
-                  )}
-                </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-                  <Detail label="Total purchases">
-                    <Money value={s.total_purchases} className="font-semibold" />
-                  </Detail>
-                  <Detail label="Total payments">
-                    <Money value={s.total_paid} className="font-semibold" />
-                  </Detail>
-                  <Detail label="Opening balance">
-                    {s.opening_balance > 0 ? (
-                      <>
-                        <Money value={s.opening_balance} className="font-semibold" />
-                        {s.opening_balance_due !== s.opening_balance && (
-                          <span className="block text-sm text-muted">
-                            <Money value={s.opening_balance_due} /> still due
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <button type="button" onClick={() => setAddingOpening(true)} className="font-medium text-accent underline-offset-4 hover:underline">
-                        Add opening balance
-                      </button>
+              <>
+                <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div className="flex items-center justify-between gap-4 rounded-xl bg-canvas px-5 py-3.5 sm:block sm:py-4">
+                    <dt className="text-sm text-muted">Total amount</dt>
+                    <dd className="sm:mt-1"><Money value={sumMoney([s.total_purchases, s.opening_balance])} className="text-2xl font-semibold" /></dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 rounded-xl bg-canvas px-5 py-3.5 sm:block sm:py-4">
+                    <dt className="text-sm text-muted">Amount paid</dt>
+                    <dd className="sm:mt-1"><Money value={s.total_paid} className="text-2xl font-semibold text-success" /></dd>
+                  </div>
+                  <div className="rounded-xl bg-accent-soft px-5 py-3.5 sm:py-4">
+                    <div className="flex items-center justify-between gap-4 sm:block">
+                      <dt className="text-sm text-muted">Balance</dt>
+                      <dd className="sm:mt-1"><Money value={s.outstanding} className="text-2xl font-semibold" /></dd>
+                    </div>
+                    {s.overdue_amount > 0 && (
+                      <dd className="mt-0.5 text-right text-sm text-danger sm:text-left">
+                        <Money value={s.overdue_amount} /> overdue
+                      </dd>
                     )}
-                  </Detail>
-                  <Detail label="Number of orders">
-                    <span className="tabular font-semibold">{s.total_orders}</span>
-                  </Detail>
-                  <Detail label="Last payment">
-                    {lastPayment.data ? (
-                      <>
-                        {formatDate(lastPayment.data.payment_date)}
-                        <span className="block text-sm text-muted">
-                          <Money value={lastPayment.data.amount} />
-                        </span>
-                      </>
-                    ) : (
-                      formatDate(s.last_payment_date)
-                    )}
-                  </Detail>
-                  <Detail label="Last transaction">{formatDate(s.last_transaction_date)}</Detail>
+                  </div>
                 </dl>
-              </div>
+                <p className="mt-4 text-sm text-muted">
+                  {s.total_orders} {s.total_orders === 1 ? 'transaction' : 'transactions'}
+                  {s.last_transaction_date ? `, last on ${formatDate(s.last_transaction_date)}` : ''}
+                  {lastPayment.data ? `. Last payment ${formatDate(lastPayment.data.payment_date)}.` : ''}
+                </p>
+              </>
             )
           )}
         </Panel>
@@ -311,7 +236,7 @@ export default function ClientDetails() {
           <h2 className="text-base font-semibold text-ink">Transaction history</h2>
           <div className="flex flex-wrap items-center gap-3">
             <FilterSelect
-              aria-label="Filter invoices by status"
+              aria-label="Filter transactions by status"
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value as LedgerStatusFilter);
@@ -325,7 +250,7 @@ export default function ClientDetails() {
               ))}
             </FilterSelect>
             <FilterSelect
-              aria-label="Sort invoices"
+              aria-label="Sort transactions"
               value={newestFirst ? 'new' : 'old'}
               onChange={(e) => {
                 setNewestFirst(e.target.value === 'new');
@@ -343,15 +268,14 @@ export default function ClientDetails() {
         ) : invoices.error ? (
           <ErrorState error={invoices.error} onRetry={() => void invoices.refetch()} />
         ) : invoiceRows.length === 0 ? (
-          <EmptyState icon={ScrollText} title={status === 'all' ? 'No transactions for this client yet' : 'No invoices with this status'} />
+          <EmptyState icon={ScrollText} title={status === 'all' ? 'No transactions for this client yet' : 'No transactions with this status'} />
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] border-collapse">
+              <table className="w-full min-w-[760px] border-collapse">
                 <thead className="border-b border-line bg-canvas/60">
                   <tr>
                     <th className={TH}>Date</th>
-                    <th className={TH}>Invoice No.</th>
                     <th className={TH}>Description</th>
                     <th className={cn(TH, 'text-right')}>Total Amount</th>
                     <th className={cn(TH, 'text-right')}>Amount Paid</th>
@@ -365,7 +289,6 @@ export default function ClientDetails() {
                   {invoiceRows.map((row) => (
                     <tr key={row.id} onClick={() => openInvoice(row.id)} className={cn('cursor-pointer border-b border-line last:border-b-0 hover:bg-canvas/70', row.status === 'void' && 'text-muted')}>
                       <td className={cn(TD, 'tabular whitespace-nowrap')}>{formatDate(row.transaction_date)}</td>
-                      <td className={cn(TD, 'font-medium whitespace-nowrap')}>{row.invoice_number}</td>
                       <td className={cn(TD, 'max-w-64 truncate text-muted')}>{row.description || '—'}</td>
                       <td className={cn(TD, 'text-right font-medium')}>
                         <Money value={row.total_amount} />
@@ -382,9 +305,9 @@ export default function ClientDetails() {
                       </td>
                       <td className="px-2 py-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         {row.balance > 0 && (
-                          <IconButton icon={Wallet} label={`Record payment for ${row.invoice_number}`} onClick={() => openRecordPayment({ clientId: c.id, clientName: c.business_name, transactionId: row.id })} />
+                          <IconButton icon={Wallet} label={`Record payment for the transaction of ${formatDate(row.transaction_date)}`} onClick={() => openRecordPayment({ clientId: c.id, clientName: c.business_name, transactionId: row.id })} />
                         )}
-                        <IconButton icon={Eye} label={`View invoice ${row.invoice_number}`} onClick={() => openInvoice(row.id)} />
+                        <IconButton icon={Eye} label={`View the transaction of ${formatDate(row.transaction_date)}`} onClick={() => openInvoice(row.id)} />
                       </td>
                     </tr>
                   ))}
@@ -392,7 +315,7 @@ export default function ClientDetails() {
               </table>
             </div>
             <div className="border-t border-line">
-              <Pagination page={page} pageSize={PAGE} total={invoices.data?.total ?? 0} onPageChange={setPage} noun="invoices" />
+              <Pagination page={page} pageSize={PAGE} total={invoices.data?.total ?? 0} onPageChange={setPage} noun="transactions" />
             </div>
           </>
         )}
@@ -441,7 +364,6 @@ export default function ClientDetails() {
       </Panel>
 
       <ClientFormModal open={editing} onClose={() => setEditing(false)} client={c} />
-      <OpeningBalanceModal clientId={c.id} open={addingOpening} onClose={() => setAddingOpening(false)} />
     </>
   );
 }

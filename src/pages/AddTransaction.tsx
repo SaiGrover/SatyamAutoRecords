@@ -12,17 +12,16 @@ import { numberValue, SelectField, TextAreaField, TextField } from '@/components
 import { useToast } from '@/components/shared/Toast';
 import { useClient } from '@/hooks/useClients';
 import { useSettings } from '@/hooks/useSettings';
-import { useCreateTransaction, useSuggestedInvoiceNumber } from '@/hooks/useTransactions';
+import { useCreateTransaction } from '@/hooks/useTransactions';
 import { PAYMENT_METHODS } from '@/lib/constants';
 import { formatINR, subtractMoney } from '@/lib/currency';
 import { todayISO } from '@/lib/date';
-import { AppError, errorMessage, newIdempotencyKey } from '@/lib/utils';
+import { errorMessage, newIdempotencyKey } from '@/lib/utils';
 import { transactionSchema, type TransactionFormValues } from '@/schemas/transactionSchema';
 
 function blankForm(method: TransactionFormValues['payment_method'] = 'cash'): TransactionFormValues {
   return {
     client_id: '',
-    invoice_number: '',
     transaction_date: todayISO(),
     due_date: '',
     description: '',
@@ -36,7 +35,6 @@ function blankForm(method: TransactionFormValues['payment_method'] = 'cash'): Tr
 
 interface SavedInvoice {
   transactionId: string;
-  invoiceNumber: string;
   clientId: string;
   clientName: string;
   total: number;
@@ -51,15 +49,14 @@ export default function AddTransaction() {
   const presetClientId = params.get('client') ?? undefined;
   const presetClient = useClient(presetClientId);
   const settings = useSettings();
-  const suggested = useSuggestedInvoiceNumber();
   const createTransaction = useCreateTransaction();
 
   const [client, setClient] = useState<PickedClient | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedInvoice | null>(null);
-  // One key per invoice being entered. Sending the same form twice (double
+  // One key per transaction being entered. Sending the same form twice (double
   // click, retry after a dropped connection) reuses it, so the database
-  // stores the invoice and its payment exactly once.
+  // stores the transaction and its payment exactly once.
   const idempotencyKey = useRef(newIdempotencyKey());
 
   const {
@@ -68,8 +65,6 @@ export default function AddTransaction() {
     handleSubmit,
     reset,
     setValue,
-    getValues,
-    setError,
     formState: { errors, dirtyFields },
   } = useForm<TransactionFormValues>({ resolver: zodResolver(transactionSchema), defaultValues: blankForm() });
 
@@ -88,11 +83,6 @@ export default function AddTransaction() {
     setValue('client_id', client?.id ?? '', { shouldValidate: Boolean(client) });
   }, [client, setValue]);
 
-  // Offer the next invoice number, but never overwrite what the owner typed.
-  useEffect(() => {
-    if (suggested.data && !dirtyFields.invoice_number && !getValues('invoice_number')) setValue('invoice_number', suggested.data);
-  }, [suggested.data, dirtyFields.invoice_number, getValues, setValue]);
-
   useEffect(() => {
     if (settings.data && !dirtyFields.payment_method) setValue('payment_method', settings.data.default_payment_method);
   }, [settings.data, dirtyFields.payment_method, setValue]);
@@ -102,7 +92,6 @@ export default function AddTransaction() {
     try {
       const result = await createTransaction.mutateAsync({
         clientId: values.client_id,
-        invoiceNumber: values.invoice_number,
         transactionDate: values.transaction_date,
         dueDate: values.due_date || null,
         description: values.description || null,
@@ -116,22 +105,16 @@ export default function AddTransaction() {
       });
       setSaved({
         transactionId: result.transaction_id,
-        invoiceNumber: values.invoice_number,
         clientId: values.client_id,
         clientName: client?.business_name ?? '',
         total: values.amount,
         paid: values.initial_payment,
         duplicate: result.duplicate,
       });
-      toast.success(result.duplicate ? 'This transaction was already saved. It was not added twice.' : `Invoice ${values.invoice_number} saved`);
+      toast.success(result.duplicate ? 'This transaction was already saved. It was not added twice.' : 'Transaction saved');
     } catch (error) {
-      if (error instanceof AppError && error.reason === 'DUPLICATE_INVOICE') {
-        setError('invoice_number', { message: error.message }, { shouldFocus: true });
-        void suggested.refetch();
-      } else {
-        // The key is kept: retrying this same invoice can never create it twice.
-        setFailure(errorMessage(error));
-      }
+      // The key is kept: retrying this same transaction can never create it twice.
+      setFailure(errorMessage(error));
     }
   });
 
@@ -142,10 +125,6 @@ export default function AddTransaction() {
     reset(blankForm(settings.data?.default_payment_method));
     if (!sameClient) setClient(null);
     else setValue('client_id', client?.id ?? '');
-    // The cached suggestion may already be the new number, so fill it in explicitly.
-    void suggested.refetch().then((result) => {
-      if (result.data && !getValues('invoice_number')) setValue('invoice_number', result.data);
-    });
     window.scrollTo({ top: 0 });
   };
 
@@ -157,10 +136,10 @@ export default function AddTransaction() {
           <div className="flex items-start gap-4">
             <CheckCircle2 className="size-10 shrink-0 text-success" aria-hidden />
             <div>
-              <h2 className="text-xl font-semibold text-ink">Invoice {saved.invoiceNumber} saved</h2>
+              <h2 className="text-xl font-semibold text-ink">Transaction saved</h2>
               <p className="mt-1 text-[15px] text-muted">
                 {saved.clientName}
-                {saved.duplicate ? '. This invoice had already been saved, so nothing was added twice.' : ''}
+                {saved.duplicate ? '. This transaction had already been saved, so nothing was added twice.' : ''}
               </p>
             </div>
           </div>
@@ -183,7 +162,7 @@ export default function AddTransaction() {
               Another for {saved.clientName}
             </Button>
             <Button onClick={() => startNext(false)}>Add for a different client</Button>
-            <Button onClick={() => openInvoice(saved.transactionId)}>View invoice</Button>
+            <Button onClick={() => openInvoice(saved.transactionId)}>View transaction</Button>
             <Link to={`/clients/${saved.clientId}`} className="inline-flex h-11 items-center rounded-lg px-4 text-[15px] font-medium text-accent hover:bg-accent-soft">
               Open client account
             </Link>
@@ -205,8 +184,7 @@ export default function AddTransaction() {
         {/* Locked until a client is chosen. 'inert' (not 'disabled') keeps the form values intact. */}
         <div inert={!client} className={client ? 'space-y-5' : 'space-y-5 opacity-50'}>
           <Panel className="p-5 sm:p-6">
-            <div className="grid gap-5 sm:grid-cols-3">
-              <TextField label="Invoice number" required autoComplete="off" error={errors.invoice_number?.message} {...register('invoice_number')} />
+            <div className="grid gap-5 sm:grid-cols-2">
               <TextField label="Transaction date" required type="date" max={todayISO()} error={errors.transaction_date?.message} {...register('transaction_date')} />
               <TextField label="Due date" type="date" hint="Leave empty if there is no due date" error={errors.due_date?.message} {...register('due_date')} />
             </div>
@@ -257,7 +235,7 @@ export default function AddTransaction() {
                   disabled={total <= 0}
                   onClick={() => setValue('initial_payment', total, { shouldValidate: true, shouldDirty: true })}
                 >
-                  Paid in full ({formatINR(total)})
+                  {total > 0 ? `Paid in full (${formatINR(total)})` : 'Paid in full'}
                 </button>
               </div>
               <SelectField label="Payment method" hint={paying > 0 ? undefined : 'Used only when a payment is entered'} error={errors.payment_method?.message} {...register('payment_method')}>
@@ -276,7 +254,7 @@ export default function AddTransaction() {
 
           {failure && <Notice>{failure}</Notice>}
 
-          <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface px-5 py-4 shadow-panel lg:bottom-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface px-5 py-4 shadow-panel lg:sticky lg:bottom-4 lg:z-20">
             <dl className="flex flex-wrap gap-x-8 gap-y-1">
               <div>
                 <dt className="text-sm text-muted">Amount</dt>
@@ -291,7 +269,7 @@ export default function AddTransaction() {
                 <dd className={`text-lg font-semibold ${balance < 0 ? 'text-danger' : ''}`}><Money value={balance} /></dd>
               </div>
             </dl>
-            <Button type="submit" variant="primary" size="lg" loading={createTransaction.isPending} disabled={!client}>
+            <Button type="submit" variant="primary" size="lg" className="w-full sm:w-auto" loading={createTransaction.isPending} disabled={!client}>
               Save transaction
             </Button>
           </div>

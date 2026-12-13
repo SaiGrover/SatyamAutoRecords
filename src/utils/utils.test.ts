@@ -118,7 +118,7 @@ describe('payment allocation', () => {
     expect(validateAllocation(5000, { a: 6000 }, items)).toMatch(/more than/);
     expect(validateAllocation(12000, { a: 12000 }, items)).toMatch(/more than the ₹10,000 due/);
     expect(validateAllocation(0, {}, items)).toMatch(/amount received/);
-    expect(validateAllocation(100, {}, items)).toMatch(/at least one/);
+    expect(validateAllocation(100, {}, items)).toMatch(/not applied/);
   });
   it('builds the payload for the database function', () => {
     expect(toAllocationPayload({ o: 5000, a: 0, b: 2500 }, items)).toEqual([
@@ -181,13 +181,15 @@ describe('customer ledger statement', () => {
   it('summarises purchases, payments and the balance due', () => {
     const doc = buildStatementDocument('Sharma Auto Parts', opening, invoices, payments);
     expect(doc.summary).toEqual([
-      { label: 'Opening balance', value: 5000 },
-      { label: 'Total purchases', value: 50000 },
-      { label: 'Total paid', value: 30000 },
-      { label: 'Balance due', value: 25000, emphasis: true },
+      { label: 'Total amount', value: 55000 },
+      { label: 'Amount paid', value: 30000 },
+      { label: 'Balance', value: 25000, emphasis: true },
     ]);
     expect(doc.totals?.slice(3)).toEqual(['55,000.00', '30,000.00', '25,000.00']);
     expect(doc.recordCount).toBe(4);
+    // What the client still owes goes at the top, and the file is named client + date.
+    expect(doc.pending).toBe(25000);
+    expect(doc.fileName).toMatch(/^Sharma Auto Parts \d{2}-\d{2}-\d{4}$/);
   });
   it('describes the period', () => {
     expect(describePeriod('2026-04-01', '2026-04-30')).toBe('01-04-2026 to 30-04-2026');

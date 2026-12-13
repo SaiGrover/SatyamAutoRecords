@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { sumMoney } from '@/lib/currency';
 import { Download, FileDown, type LucideIcon, ScrollText, Users, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -69,7 +70,7 @@ export default function Reports() {
   const exportOutstandingInvoices = () =>
     run('outstanding', async () => {
       const rows = await fetchAllLedger({ ...DEFAULT_LEDGER_FILTERS, status: 'outstanding', from, to, ascending: true });
-      openExport({ document: buildLedgerDocument(rows, { title: 'OUTSTANDING REPORT', period: period ?? `As on ${formatDate(todayISO())}`, fileLabel: 'outstanding-invoices' }) });
+      openExport({ document: buildLedgerDocument(rows, { title: 'OUTSTANDING REPORT', period: period ?? `As on ${formatDate(todayISO())}`, fileLabel: 'outstanding-transactions' }) });
     });
 
   const exportPayments = () =>
@@ -101,25 +102,25 @@ export default function Reports() {
       <Panel className="mb-5">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
           <p className="text-[15px] font-medium text-ink">Date range for the exports below</p>
-          <div className="flex items-center gap-2">
-            <FilterInput type="date" aria-label="From date" title="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-            <span className="text-sm text-muted">to</span>
-            <FilterInput type="date" aria-label="To date" title="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-40" />
+          <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
+            <FilterInput type="date" aria-label="From date" title="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="min-w-0 px-2 sm:w-40 sm:px-3" />
+            <span className="hidden text-sm text-muted sm:inline">to</span>
+            <FilterInput type="date" aria-label="To date" title="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="min-w-0 px-2 sm:w-40 sm:px-3" />
           </div>
           <p className="text-sm text-muted">{period ?? 'All dates'}</p>
         </div>
         <div className="divide-y divide-line">
-          <ExportRow icon={ScrollText} title="All transactions" detail="Every invoice with its total, paid amount and balance.">
+          <ExportRow icon={ScrollText} title="All transactions" detail="Every transaction with its total, paid amount and balance.">
             <Button icon={Download} loading={busy === 'all'} onClick={() => void exportAll()}>
               Export all
             </Button>
           </ExportRow>
-          <ExportRow icon={ScrollText} title="Outstanding only" detail="Only invoices that still have a balance due, oldest first.">
+          <ExportRow icon={ScrollText} title="Outstanding only" detail="Only transactions that still have a balance due, oldest first.">
             <Button icon={Download} loading={busy === 'outstanding'} onClick={() => void exportOutstandingInvoices()}>
               Export outstanding
             </Button>
           </ExportRow>
-          <ExportRow icon={Wallet} title="Payment history" detail="Every receipt with its method, reference and the invoices it was applied to.">
+          <ExportRow icon={Wallet} title="Payment history" detail="Every receipt with its method, reference and what it was applied to.">
             <Button icon={Download} loading={busy === 'payments'} onClick={() => void exportPayments()}>
               Export payments
             </Button>
@@ -129,7 +130,7 @@ export default function Reports() {
               <Users className="mt-0.5 size-6 shrink-0 text-accent" strokeWidth={1.75} aria-hidden />
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-semibold text-ink">Customer ledger for one client</h3>
-                <p className="mb-3 text-[15px] text-muted">Opening balance, invoices and payments in date order with a running balance. Can be shared on WhatsApp.</p>
+                <p className="mb-3 text-[15px] text-muted">Every transaction and payment in date order with a running balance. Can be shared on WhatsApp.</p>
                 <div className="grid items-end gap-3 lg:grid-cols-[1fr_auto]">
                   <ClientPicker value={client} onChange={setClient} label="Client" />
                   <Button icon={Download} loading={busy === 'client'} disabled={!client} onClick={() => void exportClient()}>
@@ -184,15 +185,32 @@ export default function Reports() {
         ) : reportRows.length === 0 ? (
           <EmptyState icon={Users} title="No outstanding balances" message={onlyOverdue || Number(minDays) > 0 ? 'No client matches this filter.' : 'Every client is fully paid.'} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[940px] border-collapse">
+          <>
+          <ul className="divide-y divide-line md:hidden">
+            {reportRows.map((r) => (
+              <li key={r.client_id} className="px-4 py-3.5">
+                <div className="flex items-start justify-between gap-4">
+                  <Link to={`/clients/${r.client_id}`} className="min-w-0 text-[15px] font-semibold text-ink underline-offset-4 hover:text-accent hover:underline">
+                    {r.client_name}
+                  </Link>
+                  <Money value={r.outstanding} className="shrink-0 text-base font-semibold" />
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  Total <Money value={sumMoney([r.total_purchases, r.opening_balance])} />, paid <Money value={r.total_payments} />
+                </p>
+                {r.days_overdue > 0 && <p className="mt-0.5 text-sm font-medium text-danger">{r.days_overdue} days overdue</p>}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[860px] border-collapse">
               <thead className="border-b border-line bg-canvas/60">
                 <tr>
                   <th className={TH}>Client</th>
-                  <th className={cn(TH, 'text-right')}>Total Purchases</th>
-                  <th className={cn(TH, 'text-right')}>Total Payments</th>
-                  <th className={cn(TH, 'text-right')}>Outstanding</th>
-                  <th className={TH}>Oldest Pending Invoice</th>
+                  <th className={cn(TH, 'text-right')}>Total Amount</th>
+                  <th className={cn(TH, 'text-right')}>Amount Paid</th>
+                  <th className={cn(TH, 'text-right')}>Balance</th>
+                  <th className={TH}>Oldest Pending</th>
                   <th className={TH}>Last Payment</th>
                   <th className={cn(TH, 'text-right')}>Days Overdue</th>
                 </tr>
@@ -207,7 +225,7 @@ export default function Reports() {
                       {r.phone && <span className="block text-sm text-muted">{r.phone}</span>}
                     </td>
                     <td className={cn(TD, 'text-right')}>
-                      <Money value={r.total_purchases} muteZero />
+                      <Money value={sumMoney([r.total_purchases, r.opening_balance])} muteZero />
                     </td>
                     <td className={cn(TD, 'text-right')}>
                       <Money value={r.total_payments} muteZero />
@@ -218,11 +236,10 @@ export default function Reports() {
                     <td className={cn(TD, 'whitespace-nowrap')}>
                       {r.oldest_pending_invoice ? (
                         <>
-                          {r.oldest_pending_invoice}
-                          <span className="ml-2 text-sm text-muted">{formatDate(r.oldest_pending_invoice_date)}</span>
+                          {formatDate(r.oldest_pending_invoice_date)}
                         </>
                       ) : r.opening_balance > 0 ? (
-                        'Opening balance'
+                        'Previous balance'
                       ) : (
                         '—'
                       )}
@@ -234,6 +251,7 @@ export default function Reports() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Panel>
     </>

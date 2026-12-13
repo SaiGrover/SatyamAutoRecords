@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {loading ? (
         <Loader2 className="size-[18px] animate-spin" aria-hidden />
       ) : (
-        Icon && <Icon className={size === 'sm' ? 'size-4' : 'size-[18px]'} aria-hidden />
+        Icon && <Icon className={size === 'sm' ? 'size-4 shrink-0' : 'size-[18px] shrink-0'} aria-hidden />
       )}
       {children}
     </button>

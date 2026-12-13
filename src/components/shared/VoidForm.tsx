@@ -8,7 +8,7 @@ import { Notice } from './Feedback';
 import { TextAreaField } from './Field';
 
 interface VoidFormProps {
-  what: 'invoice' | 'payment';
+  what: 'transaction' | 'payment';
   explanation: string;
   onConfirm: (reason: string) => Promise<void>;
   onCancel: () => void;

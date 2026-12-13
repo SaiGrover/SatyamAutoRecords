@@ -13,6 +13,7 @@ import { usePaymentList } from '@/hooks/usePayments';
 import { PAGE_SIZE, PAYMENT_METHODS, paymentMethodLabel } from '@/lib/constants';
 import { formatDate } from '@/lib/date';
 import { cn, errorMessage } from '@/lib/utils';
+import { getShareTarget } from '@/services/clientService';
 import { DEFAULT_PAYMENT_FILTERS, fetchAllPayments, type PaymentFilters } from '@/services/paymentService';
 import { buildPaymentsDocument, describePeriod } from '@/utils/exportDocuments';
 
@@ -45,7 +46,10 @@ export default function Payments() {
     try {
       const all = await fetchAllPayments(active);
       const clientName = active.clientId ? clientNames.data?.find((c) => c.id === active.clientId)?.business_name : undefined;
-      openExport({ document: buildPaymentsDocument(all, { clientName, period: describePeriod(active.from, active.to) }) });
+      const document = buildPaymentsDocument(all, { clientName, period: describePeriod(active.from, active.to) });
+      const target = active.clientId ? await getShareTarget(active.clientId) : null;
+      if (target) document.pending = target.outstanding;
+      openExport({ document, share: target ?? undefined });
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -58,7 +62,7 @@ export default function Payments() {
       <PageHeader
         icon={Wallet}
         title="Payments"
-        subtitle="Every receipt and the invoices it was applied to"
+        subtitle="Every payment received and what it was applied to"
         actions={
           <Button variant="primary" size="lg" icon={Plus} className="flex-1 sm:flex-none" onClick={() => openRecordPayment()}>
             Record Payment
@@ -88,10 +92,10 @@ export default function Payments() {
               </option>
             ))}
           </FilterSelect>
-          <div className="flex flex-1 items-center gap-2 sm:flex-none">
-            <FilterInput type="date" aria-label="From date" title="From date" value={filters.from} max={filters.to || undefined} onChange={(e) => update({ from: e.target.value })} className="min-w-0 flex-1 sm:w-40" />
-            <span className="text-sm text-muted">to</span>
-            <FilterInput type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => update({ to: e.target.value })} className="min-w-0 flex-1 sm:w-40" />
+          <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
+            <FilterInput type="date" aria-label="From date" title="From date" value={filters.from} max={filters.to || undefined} onChange={(e) => update({ from: e.target.value })} className="min-w-0 px-2 sm:w-40 sm:px-3" />
+            <span className="hidden text-sm text-muted sm:inline">to</span>
+            <FilterInput type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => update({ to: e.target.value })} className="min-w-0 px-2 sm:w-40 sm:px-3" />
           </div>
           <label className="flex h-11 items-center gap-2 text-[15px] text-ink">
             <input type="checkbox" className="size-[18px] rounded accent-accent" checked={filters.includeVoid} onChange={(e) => update({ includeVoid: e.target.checked })} />
@@ -122,7 +126,7 @@ export default function Payments() {
             <EmptyState
               icon={Wallet}
               title="No payments recorded yet"
-              message="When a client pays, record it here and apply it to their pending invoices."
+              message="When a client pays, record it here and it is applied to what they owe, oldest first."
               action={
                 <Button variant="primary" icon={Plus} onClick={() => openRecordPayment()}>
                   Record Payment
@@ -138,7 +142,7 @@ export default function Payments() {
                   <tr>
                     <th className={TH}>Payment Date</th>
                     <th className={TH}>Client</th>
-                    <th className={TH}>Related Invoice</th>
+                    <th className={TH}>Applied To</th>
                     <th className={TH}>Method</th>
                     <th className={TH}>Reference No.</th>
                     <th className={cn(TH, 'text-right')}>Amount</th>
@@ -155,7 +159,7 @@ export default function Payments() {
                       </td>
                       <td className={cn(TD, 'max-w-72 truncate')} title={p.allocated_to ?? ''}>
                         {p.allocated_to ?? '—'}
-                        {p.allocation_count > 1 && <span className="ml-2 text-sm text-muted">({p.allocation_count} invoices)</span>}
+                        {p.allocation_count > 1 && <span className="ml-2 text-sm text-muted">({p.allocation_count} entries)</span>}
                       </td>
                       <td className={TD}>{paymentMethodLabel(p.payment_method)}</td>
                       <td className={cn(TD, 'text-muted')}>{p.reference_number || '—'}</td>

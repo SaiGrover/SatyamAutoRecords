@@ -88,7 +88,6 @@ export default function Settings() {
     if (!draft.company_name.trim()) return setFormError('Company name is required.');
     if (gstin && !GSTIN_PATTERN.test(gstin)) return setFormError('The GSTIN should look like 07ABCDE1234F1Z5.');
     if (draft.email && !/^\S+@\S+\.\S+$/.test(draft.email.trim())) return setFormError('Enter a valid email address.');
-    if (!draft.invoice_prefix.trim()) return setFormError('Invoice prefix is required (for example INV-).');
     const clean = (v: string | null) => (v ?? '').trim() || null;
     try {
       await update.mutateAsync({
@@ -234,7 +233,6 @@ export default function Settings() {
 
           <Section title="Preferences">
             <div className="grid gap-5 sm:grid-cols-2">
-              <TextField label="Invoice number prefix" hint="New invoices are suggested as prefix + next number, e.g. INV-0042." value={draft.invoice_prefix} onChange={(e) => set('invoice_prefix', e.target.value)} />
               <SelectField label="Default payment method" value={draft.default_payment_method} onChange={(e) => set('default_payment_method', e.target.value as PaymentMethod)}>
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -275,7 +273,7 @@ export default function Settings() {
             </Button>
           </div>
           <p className="mt-3 text-sm text-muted">
-            The backup is one file with every client, invoice, line item, payment, allocation, opening balance and audit entry. Keep it somewhere safe; it contains all your business records.
+            The backup is one file with every client, transaction, payment and audit entry. Keep it somewhere safe; it contains all your business records.
           </p>
         </Section>
 

@@ -40,7 +40,6 @@ const STATUS_OPTIONS: { value: LedgerStatusFilter; label: string }[] = [
 const COLUMNS: { key: LedgerSortColumn | null; label: string; align?: 'right' }[] = [
   { key: 'transaction_date', label: 'Date' },
   { key: 'client_name', label: 'Client Name' },
-  { key: 'invoice_number', label: 'Invoice No.' },
   { key: null, label: 'Description' },
   { key: 'total_amount', label: 'Total Amount', align: 'right' },
   { key: 'paid_amount', label: 'Paid', align: 'right' },
@@ -63,7 +62,7 @@ function ExportMenu({ onExport, selected, filtered, busy }: { onExport: (scope: 
     { scope: 'selected', label: 'Export selected', detail: selected > 0 ? `${selected} ticked` : 'Tick rows first', disabled: selected === 0 },
     { scope: 'filtered', label: 'Export filtered', detail: `${filtered} matching the filters`, disabled: filtered === 0 },
     { scope: 'all', label: 'Export all', detail: 'Every transaction' },
-    { scope: 'outstanding', label: 'Export outstanding only', detail: 'Invoices with a balance due' },
+    { scope: 'outstanding', label: 'Export outstanding only', detail: 'Transactions with a balance due' },
   ];
 
   return (
@@ -132,7 +131,7 @@ export default function Transactions() {
   };
 
   const sortBy = (column: LedgerSortColumn) =>
-    setFilters((f) => (f.sort === column ? { ...f, ascending: !f.ascending } : { ...f, sort: column, ascending: column === 'client_name' || column === 'invoice_number' }));
+    setFilters((f) => (f.sort === column ? { ...f, ascending: !f.ascending } : { ...f, sort: column, ascending: column === 'client_name' }));
 
   const runExport = async (scope: ExportScope) => {
     setExporting(true);
@@ -151,7 +150,7 @@ export default function Transactions() {
         fileLabel = 'filtered-transactions';
       } else if (scope === 'outstanding') {
         exportRows = await fetchAllLedger({ ...DEFAULT_LEDGER_FILTERS, status: 'outstanding', sort: 'transaction_date', ascending: true });
-        fileLabel = 'outstanding-invoices';
+        fileLabel = 'outstanding-transactions';
       } else {
         exportRows = await fetchAllLedger(DEFAULT_LEDGER_FILTERS);
         fileLabel = 'all-transactions';
@@ -163,14 +162,15 @@ export default function Transactions() {
         title: scope === 'outstanding' ? 'OUTSTANDING REPORT' : 'TRANSACTION STATEMENT',
         clientName: singleClient?.client_name,
         period: period ?? (scope === 'outstanding' ? `As on ${formatDate(todayISO())}` : undefined),
-        fileLabel: singleClient ? `${singleClient.client_name}-${fileLabel}` : fileLabel,
+        fileLabel,
       });
 
       const target = singleClient ? await getShareTarget(singleClient.client_id) : null;
+      if (target) document.pending = target.outstanding;
       openExport({
         document,
         share: target
-          ? { ...target, outstanding: document.summary.find((s) => s.emphasis)?.value ?? null, outstandingLabel: 'Outstanding on these records' }
+          ? target
           : undefined,
       });
     } catch (error) {
@@ -203,7 +203,7 @@ export default function Transactions() {
             <FilterInput
               type="search"
               aria-label="Search transactions"
-              placeholder="Search by client, invoice, mobile…"
+              placeholder="Search by client, mobile, description…"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="pl-11"
@@ -224,10 +224,10 @@ export default function Transactions() {
               </option>
             ))}
           </FilterSelect>
-          <div className="flex flex-1 items-center gap-2 sm:flex-none">
-            <FilterInput type="date" aria-label="From date" title="From date" value={filters.from} max={filters.to || undefined} onChange={(e) => update({ from: e.target.value })} className="min-w-0 flex-1 sm:w-40" />
-            <span className="text-sm text-muted">to</span>
-            <FilterInput type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => update({ to: e.target.value })} className="min-w-0 flex-1 sm:w-40" />
+          <div className="grid w-full min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
+            <FilterInput type="date" aria-label="From date" title="From date" value={filters.from} max={filters.to || undefined} onChange={(e) => update({ from: e.target.value })} className="min-w-0 px-2 sm:w-40 sm:px-3" />
+            <span className="hidden text-sm text-muted sm:inline">to</span>
+            <FilterInput type="date" aria-label="To date" title="To date" value={filters.to} min={filters.from || undefined} onChange={(e) => update({ to: e.target.value })} className="min-w-0 px-2 sm:w-40 sm:px-3" />
           </div>
           {filtersActive && (
             <Button variant="ghost" icon={X} onClick={clearFilters}>
@@ -294,7 +294,7 @@ export default function Transactions() {
           <>
             {/* Desktop and tablet: full table */}
             <div className={cn('hidden overflow-x-auto md:block', ledger.isPlaceholderData && 'opacity-60')}>
-              <table className="w-full min-w-[980px] border-collapse">
+              <table className="w-full min-w-[860px] border-collapse">
                 <thead className="border-b border-line bg-canvas/60">
                   <tr>
                     <th className="w-12 px-4 py-3">
@@ -330,18 +330,17 @@ export default function Transactions() {
                     return (
                       <tr key={row.id} className={cn('border-b border-line last:border-b-0 hover:bg-canvas/70', checked && 'bg-accent-soft/60', row.status === 'void' && 'text-muted')}>
                         <td className="px-4 py-3.5">
-                          <input type="checkbox" aria-label={`Select invoice ${row.invoice_number}`} className="size-[18px] rounded accent-accent" checked={checked} onChange={() => setSelection((s) => toggleRow(s, row.id))} />
+                          <input type="checkbox" aria-label={`Select the transaction of ${row.client_name} on ${formatDate(row.transaction_date)}`} className="size-[18px] rounded accent-accent" checked={checked} onChange={() => setSelection((s) => toggleRow(s, row.id))} />
                         </td>
-                        <td className={cn(TD, 'tabular whitespace-nowrap')}>{formatDate(row.transaction_date)}</td>
+                        <td className={cn(TD, 'tabular whitespace-nowrap')}>
+                          <button type="button" onClick={() => openInvoice(row.id)} className="font-medium underline-offset-4 hover:text-accent hover:underline">
+                            {formatDate(row.transaction_date)}
+                          </button>
+                        </td>
                         <td className={TD}>
                           <Link to={`/clients/${row.client_id}`} className="font-medium underline-offset-4 hover:text-accent hover:underline">
                             {row.client_name}
                           </Link>
-                        </td>
-                        <td className={cn(TD, 'whitespace-nowrap')}>
-                          <button type="button" onClick={() => openInvoice(row.id)} className="font-medium underline-offset-4 hover:text-accent hover:underline">
-                            {row.invoice_number}
-                          </button>
                         </td>
                         <td className={cn(TD, 'max-w-60 truncate text-muted')} title={row.description ?? ''}>
                           {row.description || '—'}
@@ -360,9 +359,9 @@ export default function Transactions() {
                         </td>
                         <td className="px-2 py-2 text-right whitespace-nowrap">
                           {row.balance > 0 && (
-                            <IconButton icon={Wallet} label={`Record payment for ${row.invoice_number}`} onClick={() => openRecordPayment({ clientId: row.client_id, clientName: row.client_name, transactionId: row.id })} />
+                            <IconButton icon={Wallet} label={`Record payment for ${row.client_name}, ${formatDate(row.transaction_date)}`} onClick={() => openRecordPayment({ clientId: row.client_id, clientName: row.client_name, transactionId: row.id })} />
                           )}
-                          <IconButton icon={Eye} label={`View invoice ${row.invoice_number}`} onClick={() => openInvoice(row.id)} />
+                          <IconButton icon={Eye} label={`View the transaction of ${row.client_name} on ${formatDate(row.transaction_date)}`} onClick={() => openInvoice(row.id)} />
                         </td>
                       </tr>
                     );
@@ -385,13 +384,13 @@ export default function Transactions() {
               </li>
               {rows.map((row) => (
                 <li key={row.id} className={cn('flex items-start gap-3 px-4 py-3.5', isSelected(selection, row.id) && 'bg-accent-soft/60')}>
-                  <input type="checkbox" aria-label={`Select invoice ${row.invoice_number}`} className="mt-1 size-5 shrink-0 rounded accent-accent" checked={isSelected(selection, row.id)} onChange={() => setSelection((s) => toggleRow(s, row.id))} />
+                  <input type="checkbox" aria-label={`Select the transaction of ${row.client_name} on ${formatDate(row.transaction_date)}`} className="mt-1 size-5 shrink-0 rounded accent-accent" checked={isSelected(selection, row.id)} onChange={() => setSelection((s) => toggleRow(s, row.id))} />
                   <button type="button" onClick={() => openInvoice(row.id)} className="min-w-0 flex-1 text-left">
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0">
                         <span className="block truncate text-base font-semibold text-ink">{row.client_name}</span>
                         <span className="block text-sm text-muted">
-                          {formatDate(row.transaction_date)}, {row.invoice_number}
+                          {formatDate(row.transaction_date)}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">

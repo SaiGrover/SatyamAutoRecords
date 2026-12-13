@@ -26,7 +26,6 @@ export function orderTotal(items: { quantity: number; unit_price: number }[]): n
 export const transactionSchema = z
   .object({
     client_id: z.string().min(1, 'Select a client first'),
-    invoice_number: z.string().trim().min(1, 'Invoice number is required').max(50, 'Keep this under 50 characters'),
     transaction_date: z
       .string()
       .refine(isValidISODate, 'Enter a valid date')

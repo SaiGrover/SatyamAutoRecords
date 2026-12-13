@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/shared/Button';
 import { Notice } from '@/components/shared/Feedback';
-import { numberValue, TextAreaField, TextField } from '@/components/shared/Field';
+import { TextAreaField, TextField } from '@/components/shared/Field';
 import { Modal } from '@/components/shared/Modal';
 import { useToast } from '@/components/shared/Toast';
 import { useCreateClient, useUpdateClient } from '@/hooks/useClients';
@@ -55,7 +55,6 @@ export function ClientFormModal({ open, onClose, client, initialName, confirmedD
     register,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<ClientFormValues>({ resolver: zodResolver(clientSchema), defaultValues: emptyClientForm });
 
@@ -67,7 +66,6 @@ export function ClientFormModal({ open, onClose, client, initialName, confirmedD
   }, [open, client, initialName, reset]);
 
   const saving = createClient.isPending || updateClient.isPending;
-  const openingBalance = watch('opening_balance');
 
   const save = async (values: ClientFormValues, confirmDistinct: boolean) => {
     setFailure(null);
@@ -176,34 +174,6 @@ export function ClientFormModal({ open, onClose, client, initialName, confirmedD
         </div>
         <TextAreaField label="Notes" rows={2} error={errors.notes?.message} {...register('notes')} />
 
-        {!editing && (
-          <fieldset className="rounded-xl border border-line bg-canvas p-4">
-            <legend className="px-1 text-sm font-semibold text-ink">Opening balance</legend>
-            <p className="mb-4 text-sm text-muted">
-              Money this client already owed before you started using this software. It is saved as its own ledger entry and can be paid off like an invoice.
-            </p>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <TextField
-                label="Amount owed"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                prefix="₹"
-                error={errors.opening_balance?.message}
-                {...register('opening_balance', numberValue(0))}
-              />
-              <TextField
-                label="As on date"
-                type="date"
-                max={todayISO()}
-                hint={openingBalance > 0 ? undefined : "Only used when an amount is entered"}
-                error={errors.opening_date?.message}
-                {...register('opening_date')}
-              />
-            </div>
-          </fieldset>
-        )}
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
     </Modal>

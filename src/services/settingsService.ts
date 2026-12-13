@@ -59,7 +59,7 @@ export async function uploadSharedPdf(businessId: string, pdf: Blob, fileName: s
   const path = `${businessId}/shared/${crypto.randomUUID()}/${safeName}`;
   const { error } = await supabase.storage.from(ASSETS_BUCKET).upload(path, pdf, { contentType: 'application/pdf' });
   if (error) throw toAppError(error);
-  const { data, error: signError } = await supabase.storage.from(ASSETS_BUCKET).createSignedUrl(path, SHARE_LINK_SECONDS);
+  const { data, error: signError } = await supabase.storage.from(ASSETS_BUCKET).createSignedUrl(path, SHARE_LINK_SECONDS, { download: fileName });
   if (signError || !data) throw toAppError(signError ?? { message: 'Could not create a share link.' });
   return data.signedUrl;
 }

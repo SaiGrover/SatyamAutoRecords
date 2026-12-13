@@ -13,7 +13,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { usePendingInvoices } from '@/hooks/useTransactions';
 import { PAYMENT_METHODS } from '@/lib/constants';
 import { formatINR } from '@/lib/currency';
-import { todayISO } from '@/lib/date';
+import { formatDate, todayISO } from '@/lib/date';
 import { errorMessage, newIdempotencyKey } from '@/lib/utils';
 import { paymentSchema, type PaymentFormValues } from '@/schemas/paymentSchema';
 import { autoAllocate, toAllocationPayload, totalDue, validateAllocation, type PayableItem } from '@/utils/allocation';
@@ -89,13 +89,13 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
     const list: PayableItem[] = [];
     if (opening.data && opening.data.balance > 0) {
       list.push({
-        key: `opening:${opening.data.id}`, kind: 'opening', id: opening.data.id, label: 'Opening balance',
+        key: `opening:${opening.data.id}`, kind: 'opening', id: opening.data.id, label: 'Previous balance',
         date: opening.data.effective_date, dueDate: null, total: opening.data.amount, balance: opening.data.balance,
       });
     }
     for (const row of pending.data ?? []) {
       list.push({
-        key: `invoice:${row.id}`, kind: 'invoice', id: row.id, label: `invoice ${row.invoice_number}`,
+        key: `invoice:${row.id}`, kind: 'invoice', id: row.id, label: `the ${formatDate(row.transaction_date)} transaction`,
         date: row.transaction_date, dueDate: row.due_date, total: row.total_amount, balance: row.balance,
       });
     }
@@ -117,7 +117,7 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
   const tooMuch = validAmount > due;
   const appliedTo = ordered
     .filter((i) => (allocations[i.key] ?? 0) > 0)
-    .map((i) => `${i.label.replace(/^invoice /, '')} (${formatINR(allocations[i.key])})`)
+    .map((i) => `${i.kind === 'opening' ? 'previous balance' : formatDate(i.date)} (${formatINR(allocations[i.key])})`)
     .join(', ');
 
   // Opened from an invoice: start with that invoice's full balance.
@@ -195,11 +195,11 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: Props) {
           autoFocus={!target?.clientId}
         />
 
-        {client && loadingDues && <LoadingBlock label="Loading pending invoices…" />}
+        {client && loadingDues && <LoadingBlock label="Loading what this client owes…" />}
         {client && (pending.error || opening.error) && <Notice>{errorMessage(pending.error ?? opening.error)}</Notice>}
 
         {client && !loadingDues && items.length === 0 && !pending.error && (
-          <Notice tone="info">{client.business_name} has no pending invoices, so there is nothing to record a payment against.</Notice>
+          <Notice tone="info">{client.business_name} does not owe anything, so there is nothing to record a payment against.</Notice>
         )}
 
         {client && items.length > 0 && (

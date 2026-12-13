@@ -59,13 +59,13 @@ export function GlobalSearch({ className }: { className?: string }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder="Search clients, invoices, mobile…"
-        aria-label="Search clients and invoices"
+        placeholder="Search clients, mobile, transactions…"
+        aria-label="Search clients and transactions"
         className="h-11 w-full rounded-lg border border-line-strong bg-surface pr-3 pl-11 text-[15px] text-ink placeholder:text-muted/80 focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
       />
 
       {active && (
-        <div className="absolute top-full right-0 left-0 z-40 mt-2 max-h-[70dvh] overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-pop">
+        <div className="fixed inset-x-3 top-[68px] z-40 max-h-[70dvh] overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-pop sm:absolute sm:inset-x-0 sm:top-full sm:mt-2">
           {loading && clientRows.length === 0 && invoiceRows.length === 0 && (
             <div className="flex items-center gap-3 px-3 py-4 text-[15px] text-muted">
               <Spinner /> Searching…
@@ -101,7 +101,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           {invoiceRows.length > 0 && (
             <div className={cn(clientRows.length > 0 && 'mt-1 border-t border-line pt-1')}>
               <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold text-muted">
-                <ScrollText className="size-4" aria-hidden /> Invoices
+                <ScrollText className="size-4" aria-hidden /> Transactions
               </p>
               {invoiceRows.map((row) => (
                 <button
@@ -115,7 +115,7 @@ export function GlobalSearch({ className }: { className?: string }) {
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-[15px] font-medium text-ink">
-                      {row.invoice_number} <span className="font-normal text-muted">· {row.client_name}</span>
+                      {row.client_name}
                     </span>
                     <span className="block truncate text-sm text-muted">
                       {formatDate(row.transaction_date)}

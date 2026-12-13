@@ -56,7 +56,7 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
     }
     try {
       await updateDetails.mutateAsync({ id: invoice.id, dueDate: draft.dueDate || null, description: draft.description || null, notes: draft.notes || null });
-      toast.success('Invoice details saved');
+      toast.success('Details saved');
       setMode('view');
     } catch (error) {
       setEditError(errorMessage(error));
@@ -68,13 +68,13 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
       open={transactionId !== null}
       onClose={onClose}
       size="lg"
-      title={invoice ? `Invoice ${invoice.invoice_number}` : 'Invoice'}
+      title={invoice ? `Transaction of ${formatDate(invoice.transaction_date)}` : 'Transaction'}
       description={invoice ? `Saved ${formatDateTime(invoice.created_at)}` : undefined}
       footer={
         invoice && mode === 'view' && !isVoid ? (
           <>
             <Button variant="danger" icon={Ban} onClick={() => setMode('void')}>
-              Void invoice
+              Void transaction
             </Button>
             <Button icon={Pencil} onClick={startEdit}>
               Edit details
@@ -94,13 +94,13 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
     >
       {row.isLoading && <LoadingBlock />}
       {row.error && <ErrorState error={row.error} onRetry={() => void row.refetch()} />}
-      {!row.isLoading && !row.error && !invoice && <Notice tone="warning">This invoice could not be found.</Notice>}
+      {!row.isLoading && !row.error && !invoice && <Notice tone="warning">This transaction could not be found.</Notice>}
 
       {invoice && (
         <div className="space-y-6">
           {isVoid && (
             <Notice tone="warning">
-              This invoice was voided on {formatDateTime(invoice.voided_at)}. Reason: {invoice.void_reason}. It no longer counts towards any balance.
+              This transaction was voided on {formatDateTime(invoice.voided_at)}. Reason: {invoice.void_reason}. It no longer counts towards any balance.
             </Notice>
           )}
 
@@ -128,7 +128,7 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
 
           {mode === 'edit' ? (
             <div className="space-y-4 rounded-xl border border-line bg-canvas p-4">
-              <p className="text-sm text-muted">The amount, client, invoice number and date cannot be changed. To correct those, void this invoice and add a new one.</p>
+              <p className="text-sm text-muted">The amount, client and date cannot be changed. To correct those, void this transaction and add a new one.</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label="Due date" type="date" min={invoice.transaction_date} value={draft.dueDate} onChange={(e) => setDraft((d) => ({ ...d, dueDate: e.target.value }))} />
                 <TextField label="Description" value={draft.description} maxLength={300} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} />
@@ -164,16 +164,16 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
 
           {mode === 'void' && (
             <VoidForm
-              what="invoice"
+              what="transaction"
               explanation={
                 activePayments.length > 0
-                  ? 'This invoice has payments recorded against it. Void those payments first (open each receipt below), then void the invoice.'
-                  : 'The invoice stays in the records marked as void and stops counting towards the client’s balance. This cannot be undone.'
+                  ? 'This transaction has payments recorded against it. Void those payments first (open each receipt below), then void the transaction.'
+                  : 'The transaction stays in the records marked as void and stops counting towards the client’s balance. This cannot be undone.'
               }
               onCancel={() => setMode('view')}
               onConfirm={async (reason) => {
                 await voidTransaction.mutateAsync({ id: invoice.id, reason });
-                toast.success(`Invoice ${invoice.invoice_number} voided`);
+                toast.success('Transaction voided');
                 setMode('view');
               }}
             />
@@ -227,11 +227,11 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
           )}
 
           <section>
-            <h3 className="mb-2 text-[15px] font-semibold text-ink">Payments against this invoice</h3>
+            <h3 className="mb-2 text-[15px] font-semibold text-ink">Payments against this transaction</h3>
             {payments.isLoading ? (
               <LoadingBlock />
             ) : (payments.data ?? []).length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-[15px] text-muted">No payment has been recorded against this invoice yet.</p>
+              <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-[15px] text-muted">No payment has been recorded against this transaction yet.</p>
             ) : (
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {(payments.data ?? []).map((p) => (

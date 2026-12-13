@@ -161,8 +161,9 @@ export async function fetchAllClientBalances(): Promise<ClientBalance[]> {
 }
 
 /** Name and WhatsApp number (falling back to the phone number) for sharing a document with a client. */
-export async function getShareTarget(clientId: string): Promise<{ clientName: string; number: string | null } | null> {
-  const client = await getClient(clientId);
-  if (!client) return null;
-  return { clientName: client.business_name, number: client.whatsapp_number || client.phone || null };
+export async function getShareTarget(clientId: string): Promise<{ clientName: string; number: string | null; outstanding: number } | null> {
+  const { data, error } = await supabase.from('client_balances').select('business_name, phone, whatsapp_number, outstanding').eq('id', clientId).maybeSingle();
+  if (error) throw toAppError(error);
+  if (!data) return null;
+  return { clientName: data.business_name, number: data.whatsapp_number || data.phone || null, outstanding: data.outstanding };
 }

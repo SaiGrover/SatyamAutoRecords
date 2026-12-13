@@ -42,7 +42,7 @@ function applyFilters<Q extends { eq: any; neq: any; gt: any; gte: any; lte: any
   if (filters.to) q = q.lte('transaction_date', filters.to);
   const term = escapeFilterValue(filters.search);
   if (term) {
-    const parts = [`invoice_number.ilike.%${term}%`, `client_name.ilike.%${term}%`, `description.ilike.%${term}%`];
+    const parts = [`client_name.ilike.%${term}%`, `description.ilike.%${term}%`];
     if (phoneClientIds.length) parts.push(`client_id.in.(${phoneClientIds.join(',')})`);
     q = q.or(parts.join(','));
   }
@@ -131,7 +131,6 @@ export async function suggestInvoiceNumber(): Promise<string> {
 
 export interface NewTransactionInput {
   clientId: string;
-  invoiceNumber: string;
   transactionDate: string;
   dueDate: string | null;
   description: string | null;
@@ -150,23 +149,30 @@ export interface NewTransactionResult {
   duplicate: boolean;
 }
 
-/** Saves the invoice, its line items and the optional initial payment in one database transaction. */
+/**
+ * Saves the transaction and the optional initial payment in one database transaction.
+ * The internal reference number is assigned automatically; if another tab took the
+ * same number a moment earlier, the next one is fetched and the save is retried.
+ */
 export async function createTransaction(input: NewTransactionInput): Promise<NewTransactionResult> {
-  const { data, error } = await supabase.rpc('create_transaction_with_initial_payment', {
-    p_client_id: input.clientId,
-    p_invoice_number: input.invoiceNumber,
-    p_transaction_date: input.transactionDate,
-    p_due_date: input.dueDate,
-    p_description: input.description,
-    p_notes: input.notes,
-    p_items: input.items,
-    p_initial_payment: input.initialPayment,
-    p_payment_method: input.paymentMethod,
-    p_payment_reference: input.paymentReference,
-    p_idempotency_key: input.idempotencyKey,
-  });
-  if (error) throw toAppError(error);
-  return data as unknown as NewTransactionResult;
+  for (let attempt = 1; ; attempt += 1) {
+    const { data, error } = await supabase.rpc('create_transaction_with_initial_payment', {
+      p_client_id: input.clientId,
+      p_invoice_number: await suggestInvoiceNumber(),
+      p_transaction_date: input.transactionDate,
+      p_due_date: input.dueDate,
+      p_description: input.description,
+      p_notes: input.notes,
+      p_items: input.items,
+      p_initial_payment: input.initialPayment,
+      p_payment_method: input.paymentMethod,
+      p_payment_reference: input.paymentReference,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (!error) return data as unknown as NewTransactionResult;
+    const failure = toAppError(error);
+    if (failure.reason !== 'DUPLICATE_INVOICE' || attempt >= 4) throw failure;
+  }
 }
 
 export async function voidTransaction(id: string, reason: string): Promise<void> {
