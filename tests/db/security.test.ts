@@ -189,14 +189,17 @@ describe('authentication', () => {
        where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     expect(rows.map((r) => r.proname)).toEqual([
       'allocate_payment_to_invoices', 'create_client', 'create_transaction_with_initial_payment',
-      'get_client_financial_summary', 'get_outstanding_report', 'normalize_business_name', 'record_payment',
+      'get_client_financial_summary', 'get_outstanding_report', 'keep_alive', 'normalize_business_name', 'record_payment',
       'search_similar_clients', 'set_opening_balance', 'suggest_invoice_number', 'update_transaction_details',
       'void_payment', 'void_transaction',
     ]);
+    // The only thing the public key may call is the data-free keep-alive ping.
     const anon = await root.query(
-      `select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
-    expect(anon.rows[0].n).toBe(0);
+    expect(anon.rows.map((r) => r.proname)).toEqual(['keep_alive']);
+    const visitor = await anonSession();
+    expect((await visitor.query('select public.keep_alive() as t')).rows[0].t).toBeInstanceOf(Date);
   });
 
   it('every SECURITY DEFINER function pins an empty search_path', async () => {
