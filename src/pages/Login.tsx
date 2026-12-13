@@ -42,7 +42,7 @@ export default function Login() {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas lg:flex-row">
       <div className="flex flex-col items-center justify-center bg-sidebar px-8 py-10 text-center text-white lg:w-[42%] lg:py-0">
-        <BrandMark className="size-20 text-white lg:size-28" />
+        <BrandMark className="h-16 lg:h-24" />
         <BrandName name={APP_NAME} className="mt-5 block text-3xl font-semibold tracking-tight lg:text-4xl" />
         <p className="mt-3 max-w-xs text-base text-white/75">Client accounts, transactions and payments for the shop, in one ledger.</p>
       </div>

@@ -115,8 +115,8 @@ export function AppLayout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
             <div className="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-              <Link to="/" className="flex items-center gap-2 lg:hidden" aria-label={companyName}>
-                <BrandMark className="size-9 text-accent" />
+              <Link to="/" className="flex h-10 shrink-0 items-center rounded-lg bg-sidebar px-2 lg:hidden" aria-label={companyName}>
+                <BrandMark className="h-5" />
               </Link>
               <GlobalSearch className="min-w-0 flex-1 lg:max-w-xl" />
               <div className="ml-auto flex items-center gap-4">

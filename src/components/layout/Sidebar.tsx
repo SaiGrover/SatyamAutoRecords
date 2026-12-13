@@ -2,19 +2,14 @@ import { LogOut } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useLogo, useSettings } from '@/hooks/useSettings';
+import saLogo from '@/assets/sa-logo.png';
 import { APP_NAME } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { initialsOf, NAV_ITEMS } from './navigation';
 
-/** Wheel mark used until the owner uploads a logo in Settings. */
+/** The shop's SA logo. Its background is transparent, so place it on a dark surface. */
 export function BrandMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden>
-      <circle cx="24" cy="24" r="19" stroke="currentColor" strokeWidth="3" />
-      <circle cx="24" cy="24" r="5.5" className="fill-brand-gold" />
-      <path d="M24 5v11.5M24 31.5V43M5 24h11.5M31.5 24H43M10.6 10.6l8.1 8.1M29.3 29.3l8.1 8.1M37.4 10.6l-8.1 8.1M18.7 29.3l-8.1 8.1" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
-  );
+  return <img src={saLogo} alt="" width={1028} height={322} className={cn('w-auto object-contain', className)} />;
 }
 
 /** Splits "Satyam Auto Store" into a white first word and a gold remainder, as in the wordmark. */
@@ -41,7 +36,7 @@ export function Sidebar() {
         {logo ? (
           <img src={logo} alt="" className="h-14 max-w-32 rounded-md bg-white object-contain p-1" />
         ) : (
-          <BrandMark className="size-14 text-white" />
+          <BrandMark className="h-12" />
         )}
         <BrandName name={companyName} className="mt-3 block text-[22px] leading-tight font-semibold tracking-tight" />
       </div>
