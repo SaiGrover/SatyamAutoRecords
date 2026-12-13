@@ -14,7 +14,7 @@ goes through a PostgreSQL function that runs in one database transaction.
 | Area | Details |
 | --- | --- |
 | Transactions ledger | Search by client, invoice or mobile number, filter by client / status / date, sort, pagination, tick rows on a page or select everything that matches the filters |
-| Add transaction | Client name first with duplicate detection, line items, automatic total, payment received now |
+| Add transaction | Client name first with duplicate detection, amount, optional description, payment received now |
 | Clients | Details, WhatsApp number, opening balance, account summary, invoice and payment history |
 | Payments | Part or full payments, one payment across several invoices, oldest-first auto allocation, receipts |
 | Exports | PDF on the company letterhead, CSV for Excel, print; always preceded by a preview of the count and totals |

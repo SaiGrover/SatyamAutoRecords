@@ -179,49 +179,52 @@ export function TransactionDetailModal({ transactionId, onClose, onRecordPayment
             />
           )}
 
-          <section>
-            <h3 className="mb-2 text-[15px] font-semibold text-ink">Items</h3>
-            {items.isLoading ? (
-              <LoadingBlock />
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-line">
-                <table className="w-full min-w-[480px] text-[15px]">
-                  <thead className="bg-canvas text-left text-sm font-semibold text-ink">
-                    <tr>
-                      <th className="px-3 py-2.5">Part / description</th>
-                      <th className="px-3 py-2.5 text-right">Qty</th>
-                      <th className="px-3 py-2.5 text-right">Unit price</th>
-                      <th className="px-3 py-2.5 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(items.data ?? []).map((item) => (
-                      <tr key={item.id} className="border-t border-line">
-                        <td className="px-3 py-2.5">{item.item_description}</td>
-                        <td className="tabular px-3 py-2.5 text-right">{item.quantity}</td>
-                        <td className="px-3 py-2.5 text-right">
-                          <Money value={item.unit_price} />
+          {/* An invoice entered as a plain amount has one line; the totals above already say it all. */}
+          {!(items.data?.length === 1 && Number(items.data[0].quantity) === 1) && (
+            <section>
+              <h3 className="mb-2 text-[15px] font-semibold text-ink">Items</h3>
+              {items.isLoading ? (
+                <LoadingBlock />
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-line">
+                  <table className="w-full min-w-[480px] text-[15px]">
+                    <thead className="bg-canvas text-left text-sm font-semibold text-ink">
+                      <tr>
+                        <th className="px-3 py-2.5">Part / description</th>
+                        <th className="px-3 py-2.5 text-right">Qty</th>
+                        <th className="px-3 py-2.5 text-right">Unit price</th>
+                        <th className="px-3 py-2.5 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(items.data ?? []).map((item) => (
+                        <tr key={item.id} className="border-t border-line">
+                          <td className="px-3 py-2.5">{item.item_description}</td>
+                          <td className="tabular px-3 py-2.5 text-right">{item.quantity}</td>
+                          <td className="px-3 py-2.5 text-right">
+                            <Money value={item.unit_price} />
+                          </td>
+                          <td className="px-3 py-2.5 text-right">
+                            <Money value={item.line_total} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t border-line bg-canvas font-semibold">
+                      <tr>
+                        <td className="px-3 py-2.5" colSpan={3}>
+                          Order total
                         </td>
                         <td className="px-3 py-2.5 text-right">
-                          <Money value={item.line_total} />
+                          <Money value={invoice.total_amount} />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="border-t border-line bg-canvas font-semibold">
-                    <tr>
-                      <td className="px-3 py-2.5" colSpan={3}>
-                        Order total
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <Money value={invoice.total_amount} />
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            )}
-          </section>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
 
           <section>
             <h3 className="mb-2 text-[15px] font-semibold text-ink">Payments against this invoice</h3>

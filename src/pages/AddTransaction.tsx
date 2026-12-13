@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, CirclePlus, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, CirclePlus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClientPicker, type PickedClient } from '@/components/clients/ClientPicker';
 import { useOverlays } from '@/components/layout/Overlays';
-import { Button, IconButton } from '@/components/shared/Button';
+import { Button } from '@/components/shared/Button';
 import { Money, PageHeader, Panel } from '@/components/shared/DataDisplay';
 import { Notice } from '@/components/shared/Feedback';
 import { numberValue, SelectField, TextAreaField, TextField } from '@/components/shared/Field';
@@ -14,12 +14,10 @@ import { useClient } from '@/hooks/useClients';
 import { useSettings } from '@/hooks/useSettings';
 import { useCreateTransaction, useSuggestedInvoiceNumber } from '@/hooks/useTransactions';
 import { PAYMENT_METHODS } from '@/lib/constants';
-import { formatINR, lineTotal, subtractMoney } from '@/lib/currency';
+import { formatINR, subtractMoney } from '@/lib/currency';
 import { todayISO } from '@/lib/date';
 import { AppError, errorMessage, newIdempotencyKey } from '@/lib/utils';
-import { orderTotal, transactionSchema, type TransactionFormValues } from '@/schemas/transactionSchema';
-
-const BLANK_ITEM = { item_description: '', quantity: 1, unit_price: undefined as unknown as number };
+import { transactionSchema, type TransactionFormValues } from '@/schemas/transactionSchema';
 
 function blankForm(method: TransactionFormValues['payment_method'] = 'cash'): TransactionFormValues {
   return {
@@ -29,7 +27,7 @@ function blankForm(method: TransactionFormValues['payment_method'] = 'cash'): Tr
     due_date: '',
     description: '',
     notes: '',
-    items: [{ ...BLANK_ITEM }],
+    amount: undefined as unknown as number,
     initial_payment: 0,
     payment_method: method,
     payment_reference: '',
@@ -74,11 +72,10 @@ export default function AddTransaction() {
     setError,
     formState: { errors, dirtyFields },
   } = useForm<TransactionFormValues>({ resolver: zodResolver(transactionSchema), defaultValues: blankForm() });
-  const { fields, append, remove } = useFieldArray({ control, name: 'items' });
 
-  const items = useWatch({ control, name: 'items' });
+  const amount = useWatch({ control, name: 'amount' });
   const initialPayment = useWatch({ control, name: 'initial_payment' });
-  const total = orderTotal(items ?? []);
+  const total = Number.isFinite(amount) && amount > 0 ? amount : 0;
   const paying = Number.isFinite(initialPayment) ? initialPayment : 0;
   const balance = subtractMoney(total, paying);
 
@@ -110,19 +107,19 @@ export default function AddTransaction() {
         dueDate: values.due_date || null,
         description: values.description || null,
         notes: values.notes || null,
-        items: values.items,
+        // The database stores every invoice as line items; a plain amount is one line.
+        items: [{ item_description: values.description || 'Sale', quantity: 1, unit_price: values.amount }],
         initialPayment: values.initial_payment,
         paymentMethod: values.initial_payment > 0 ? values.payment_method : null,
         paymentReference: values.initial_payment > 0 ? values.payment_reference || null : null,
         idempotencyKey: idempotencyKey.current,
       });
-      const invoiceTotal = orderTotal(values.items);
       setSaved({
         transactionId: result.transaction_id,
         invoiceNumber: values.invoice_number,
         clientId: values.client_id,
         clientName: client?.business_name ?? '',
-        total: invoiceTotal,
+        total: values.amount,
         paid: values.initial_payment,
         duplicate: result.duplicate,
       });
@@ -169,7 +166,7 @@ export default function AddTransaction() {
           </div>
           <dl className="mt-6 grid grid-cols-3 gap-4 rounded-xl border border-line p-4 text-center">
             <div>
-              <dt className="text-sm text-muted">Order total</dt>
+              <dt className="text-sm text-muted">Amount</dt>
               <dd className="mt-1 text-lg font-semibold"><Money value={saved.total} /></dd>
             </div>
             <div>
@@ -196,8 +193,6 @@ export default function AddTransaction() {
     );
   }
 
-  const itemsError = (errors.items as { message?: string; root?: { message?: string } } | undefined)?.message ?? errors.items?.root?.message;
-
   return (
     <>
       <PageHeader icon={CirclePlus} title="Add Transaction" subtitle="Record an order and any payment received with it" />
@@ -218,73 +213,22 @@ export default function AddTransaction() {
           </Panel>
 
           <Panel className="p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-ink">Parts and items</h2>
-            <div className="mt-4 space-y-4">
-              {fields.map((field, index) => {
-                const row = items?.[index];
-                const amount = lineTotal(Number(row?.quantity) || 0, Number(row?.unit_price) || 0);
-                const rowErrors = errors.items?.[index];
-                return (
-                  <div key={field.id} className="grid grid-cols-12 items-start gap-3 rounded-xl border border-line p-3 sm:border-0 sm:p-0">
-                    <TextField
-                      label="Part / description"
-                      wrapperClassName="col-span-12 sm:col-span-5"
-                      autoComplete="off"
-                      placeholder="e.g. Brake pads, front"
-                      error={rowErrors?.item_description?.message}
-                      {...register(`items.${index}.item_description`)}
-                    />
-                    <TextField
-                      label="Quantity"
-                      wrapperClassName="col-span-4 sm:col-span-2"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.001"
-                      min="0"
-                      error={rowErrors?.quantity?.message}
-                      {...register(`items.${index}.quantity`, numberValue())}
-                    />
-                    <TextField
-                      label="Unit price"
-                      wrapperClassName="col-span-8 sm:col-span-2"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0"
-                      prefix="₹"
-                      error={rowErrors?.unit_price?.message}
-                      {...register(`items.${index}.unit_price`, numberValue())}
-                    />
-                    <div className="col-span-9 sm:col-span-2">
-                      <p className="mb-1.5 text-sm font-medium text-ink">Amount</p>
-                      <p className="flex h-11 items-center justify-end rounded-lg bg-canvas px-3 text-[15px] font-semibold">
-                        <Money value={amount} />
-                      </p>
-                    </div>
-                    <div className="col-span-3 flex justify-end pt-7 sm:col-span-1">
-                      <IconButton icon={Trash2} label={`Remove item ${index + 1}`} disabled={fields.length === 1} onClick={() => remove(index)} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {itemsError && (
-              <p role="alert" className="mt-3 text-sm text-danger">
-                {itemsError}
-              </p>
-            )}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-              <Button icon={Plus} onClick={() => append({ ...BLANK_ITEM })}>
-                Add another item
-              </Button>
-              <p className="text-base text-muted">
-                Order total <Money value={total} className="ml-2 text-2xl font-semibold text-ink" />
-              </p>
-            </div>
-            <div className="mt-5">
+            <div className="grid gap-5 sm:grid-cols-3">
+              <TextField
+                label="Amount"
+                required
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                prefix="₹"
+                error={errors.amount?.message}
+                {...register('amount', numberValue())}
+              />
               <TextField
                 label="Description"
-                hint="Shown in the ledger. Leave empty to use the item names."
+                wrapperClassName="sm:col-span-2"
+                hint="Optional. Shown in the ledger and on statements."
                 autoComplete="off"
                 error={errors.description?.message}
                 {...register('description')}
@@ -335,7 +279,7 @@ export default function AddTransaction() {
           <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface px-5 py-4 shadow-panel lg:bottom-4">
             <dl className="flex flex-wrap gap-x-8 gap-y-1">
               <div>
-                <dt className="text-sm text-muted">Order total</dt>
+                <dt className="text-sm text-muted">Amount</dt>
                 <dd className="text-lg font-semibold"><Money value={total} /></dd>
               </div>
               <div>

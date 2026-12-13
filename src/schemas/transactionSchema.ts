@@ -34,7 +34,11 @@ export const transactionSchema = z
     due_date: z.string().refine((v) => v === '' || isValidISODate(v), 'Enter a valid date'),
     description: z.string().trim().max(300, 'Keep this under 300 characters'),
     notes: z.string().trim().max(1000, 'Keep this under 1000 characters'),
-    items: z.array(transactionItemSchema).min(1, 'Add at least one item'),
+    amount: z
+      .number({ error: 'Enter the amount' })
+      .positive('The amount must be more than ₹0')
+      .max(99_999_999, 'The amount is too large')
+      .refine((v) => hasAtMostDecimals(v, 2), 'Use at most 2 decimal places'),
     initial_payment: z
       .number({ error: 'Enter an amount (0 if nothing was paid)' })
       .min(0, 'Payment cannot be negative')
@@ -46,15 +50,12 @@ export const transactionSchema = z
     if (values.due_date && isValidISODate(values.transaction_date) && values.due_date < values.transaction_date) {
       ctx.addIssue({ code: 'custom', path: ['due_date'], message: 'The due date cannot be before the transaction date' });
     }
-    const total = orderTotal(values.items);
-    if (values.items.length > 0 && total <= 0) {
-      ctx.addIssue({ code: 'custom', path: ['items'], message: 'The order total must be more than ₹0' });
-    }
+    const total = values.amount;
     if (values.initial_payment > total) {
       ctx.addIssue({
         code: 'custom',
         path: ['initial_payment'],
-        message: `The payment cannot be more than the order total (${formatINR(total)})`,
+        message: `The payment cannot be more than the amount (${formatINR(total)})`,
       });
     }
   });
